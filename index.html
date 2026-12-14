@@ -244,6 +244,29 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   .screen.active{display:block !important;}
   body{background:#fff;}
 }
+
+/* ===== retest list ===== */
+.rt-rule{display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 4px;}
+.rt-rule span{background:#fff; border:1.5px solid var(--line); border-radius:20px; padding:6px 12px; font-size:13px; font-weight:700; color:var(--navy);}
+.rt-count{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:12px 0;}
+.rt-count div{background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:10px; text-align:center;}
+.rt-count b{display:block; font-size:26px; color:var(--navy);}
+.rt-count span{font-size:12px; color:var(--grey); text-transform:uppercase; letter-spacing:.06em;}
+.rt-sec{font-family:'Montserrat',sans-serif; font-size:13px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--navy); margin:22px 0 8px; border-bottom:2px solid var(--gold); padding-bottom:4px;}
+.rt-row{display:flex; align-items:center; gap:12px; background:#fff; border:2px solid var(--err); border-radius:12px; padding:12px 14px; margin:8px 0; cursor:pointer; width:100%; text-align:left; font-family:inherit;}
+.rt-row:hover{box-shadow:0 2px 10px rgba(20,40,90,.15);}
+.rt-row .rt-name{font-size:17px; font-weight:800; color:var(--ink); min-width:170px;}
+.rt-row .rt-chips{display:flex; flex-wrap:wrap; gap:6px; flex:1;}
+.rt-row .rt-go{font-size:13px; font-weight:800; color:var(--navy); white-space:nowrap;}
+.rt-chip{font-size:12.5px; font-weight:700; border-radius:20px; padding:4px 10px; background:var(--err-bg); color:var(--err); border:1px solid #F0B8B1; white-space:nowrap;}
+.rt-chip.pass{background:#E3F1E8; color:var(--ok); border-color:#B9DCC6;}
+.rt-chip.again{background:#FFF1D6; color:#8a5a00; border-color:#F2CF8A;}
+.rt-row.cleared{border-color:var(--ok);}
+.rt-row.allset{border:1.5px solid var(--line); background:#F1F2F5; cursor:default; opacity:.6;}
+.rt-row.allset .rt-name{color:var(--grey); font-weight:600;}
+.rt-row.allset:hover{box-shadow:none;}
+.rt-row.untested{border:1.5px dashed var(--line); background:#fff; cursor:default; opacity:.7;}
+.lvlcard .lorig{font-size:12.5px; color:var(--err); font-weight:700; margin-top:6px;}
 </style>
 </head>
 <body class="on-signin">
@@ -316,8 +339,23 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <button class="btn-primary" id="beginBtn" disabled>Begin Fluency Exam (timed, 3 parts)</button>
   <button class="btn-primary" id="beginDiagBtn" disabled style="background:var(--gold); color:#1E2430">Begin Decoding Diagnostic (A–L, untimed)</button>
   <button class="btn-ghost" id="dashBtn">View Class Dashboard (admin; pick a class, or leave blank for all) →</button>
+  <button class="btn-primary" id="retestBtn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grade 2 Retest List →</button>
   <button class="btn-ghost" id="myClassBtn">My Class Dashboard →</button>
   <button class="btn-ghost" id="anlBtn">View Analytics (admin) →</button>
+</section>
+
+
+<!-- ============ GRADE 2 RETEST LIST ============ -->
+<section class="screen" id="scr-retest">
+  <h2 class="step">Grade 2 Retest List <span class="hint" id="rtWho"></span></h2>
+  <div class="notice">Students with a red border need a retest. Tap a name to see <b>only</b> the skills that student needs. Grayed-out students passed every skill and do not need a retest. The retest uses new words, so students cannot memorize the first test.</div>
+  <div class="rt-rule"><span>Retest a skill if the score was under 75%</span><span>Letters (Level A): under 90%</span></div>
+  <label>Class</label>
+  <select id="rtClass"></select>
+  <div class="rt-count" id="rtCount"></div>
+  <div id="rtList"></div>
+  <button class="btn-ghost" id="rtPrint">Print this retest list →</button>
+  <button class="btn-ghost" id="rtBack">← Back to setup</button>
 </section>
 
 <!-- ============ PART 1 ============ -->
@@ -428,6 +466,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <div class="saveline" id="diagSaveline" style="display:none"></div>
   <button class="btn-ghost" id="diagRecordBtn" style="display:none">Print Decoding Record →</button>
   <button class="btn-ghost" id="diagWorksheetBtn" style="display:none">Generate Practice Sheet →</button>
+  <button class="btn-primary" id="diagRetestBack" style="display:none">← Back to the Retest List</button>
   <button class="btn-ghost" id="diagAgain" style="display:none">Test another student</button>
 </section>
 
@@ -1310,6 +1349,7 @@ const isDecodingOnly = g => String(g) === "1" || String(g) === "2";
 const DG = { done:{}, cur:null, idx:0, answers:[] };
 
 $("beginDiagBtn").addEventListener("click", ()=>{
+  S.retest = null; $("diagRetestBack").style.display = "none"; $("diagFinish").textContent = "Finish and Save Diagnostic";
   S.name = $("studentSel").value;
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
   $("whoami").textContent = S.name + " · Gr " + S.grade + " · " + S.window;
@@ -1339,6 +1379,7 @@ async function refreshPriorLevels(){
 
 let showLevelA = false;
 function renderLevels(){
+  if(S.retest){ renderRetestLevels(); return; }
   if(S.grade === "1"){
     $("lvlGrid").innerHTML = G1_LEVELS.map(l=>{
       const r = DG.done[l.id];
@@ -1373,7 +1414,7 @@ $("lvlGrid").addEventListener("click", e=>{
   const c = e.target.closest(".lvlcard"); if(!c) return;
   if(c.id === "showA"){ showLevelA = true; renderLevels(); return; }
   if(!c.dataset.lvl) return;
-  DG.cur = ALL_LEVELS.find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = [];
+  DG.cur = (S.retest ? RETEST_LEVELS : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = [];
   $("diagLvlTitle").textContent = lvlName(DG.cur.id) + " · " + DG.cur.desc;
   renderDiagItem(); show("scr-diag");
 });
@@ -1640,7 +1681,8 @@ $("diagFinish").addEventListener("click", async ()=>{
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet. Results shown above only."; sl.className = "saveline fail"; return; }
   try{
     await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(payload)});
-    sl.textContent = "Diagnostic saved to Google Sheet ✓"; sl.className = "saveline ok";
+    sl.textContent = S.retest ? "Retest saved to Google Sheet ✓" : "Diagnostic saved to Google Sheet ✓"; sl.className = "saveline ok";
+    if(S.retest){ $("diagRetestBack").style.display = "block"; renderRetestLevels(); }
     const dk = S.name + "|" + S.window;
     const kept = (diagMap[dk] || []).filter(x => !levels[String(x).charAt(0)]);
     const added = ALL_LEVELS.filter(l => levels[l.id]).map(l => l.id + " " + levels[l.id]);
@@ -1742,6 +1784,127 @@ $("dashWorksheetBtn").addEventListener("click", ()=>{
 });
 $("dashBack").addEventListener("click", ()=>show("scr-setup"));
 
+
+/* ============ GRADE 2 RETEST ============ */
+/* Rule: retest a level when the score is under 75% (Level A: under 90%).
+   The retest uses a second set of words (Form B) and saves to the window "<Window> Retest",
+   so the original Fall/Winter/Spring scores are never changed. */
+const RETEST_CUT = { A:90, other:75 };
+const RETEST_IDS = "ABCDEFGHI".split("");
+const RETEST_SHORT = {A:"Letters", B:"Blending", C:"Longer blends", D:"Cholam & Shuruk", E:"Look-alike letters", F:"Final letters", G:"Patach genuvah", H:"Silent hei", I:"Yud"};
+const RETEST_LEVELS = [{"id": "A", "desc": "Letter / Sound + Vowel Recognition", "items": ["ר", "פ", "מ", "כ", "בּ", "ף", "א", "ע", "ט", "ת", "ז", "ם", "נ", "ח", "כּ", "ס", "ך", "שׁ", "ה", "ו", "י", "ן", "ב", "שׂ", "ק", "פּ", "ץ", "ל", "תּ", "ג", "ד", "צ", "ָ", "ֻ", "ִ", "ֵ", "וֹ", "ַ", "ֶ", "וּ", "ְ"], "labels": ["Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Vowel", "Vowel", "Vowel", "Vowel", "Vowel", "Vowel", "Vowel", "Vowel", "Vowel"]}, {"id": "B", "desc": "C+V blend / C+V+C blend", "items": ["גֶּ", "סֹ", "לֻ", "נֵ", "זִ", "כֻּר", "זָב", "נֵד", "תִּם", "דֶּק"], "labels": ["CV blend", "CV blend", "CV blend", "CV blend", "CV blend", "CVC blend", "CVC blend", "CVC blend", "CVC blend", "CVC blend"]}, {"id": "C", "desc": "CVCV / CVCVCV blend", "items": ["נָסֶ", "גֹּלִ", "תֻּבֵ", "רֶשַׁ", "כִּדֻמָ", "זֵבָלֹ", "חַטֶנִ", "סֹפִּרֵ"], "labels": ["CVCV", "CVCV", "CVCV", "CVCV", "CVCVCV", "CVCVCV", "CVCVCV", "CVCVCV"]}, {"id": "D", "desc": "Cholom Vav (Maleh) / Shoorook", "items": ["חוֹמֶר", "חוּמָשׁ", "קוֹרֵא", "יָקוּם", "סוֹחֵר", "וּבָנִים", "גּוֹזָל", "מַבּוּל"], "labels": ["Cholom Vav", "Shoorook", "Cholom Vav", "Shoorook", "Cholom Vav", "Shoorook", "Cholom Vav", "Shoorook"]}, {"id": "E", "desc": "Similar looking letters", "items": ["כֶּבֶשׂ", "דָּבָר", "חָתָן", "זָהָב", "גָּנַב", "טֶבַע", "צֶמֶר", "עֵצִים", "סֻלָּם", "שָׂשׂוֹן", "נָדַר", "הָדָס", "בֶּגֶד", "כָּתַב"], "labels": ["Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters", "Similar letters"]}, {"id": "F", "desc": "Similar looking Sofiot", "items": ["לְךָ", "בָּרוּךְ", "חֹרֶף", "חָלוּץ", "אָרוֹן", "סוֹף", "קֵץ", "בְּךָ"], "labels": ["Sofit", "Sofit", "Sofit", "Sofit", "Sofit", "Sofit", "Sofit", "Sofit"]}, {"id": "G", "desc": "Patach Ganuva (Ach vs Cha)", "items": ["פּוֹרֵחַ", "זָרַח", "לָקוּחַ", "מֵנִיחַ", "שׁוֹקֵעַ", "מוֹדִיעַ", "שָׁכַח", "פּוֹגֵעַ"], "labels": ["Ganuva (ach)", "Normal order", "Ganuva (ach)", "Ganuva (ach)", "Ganuva (ach)", "Ganuva (ach)", "Normal order", "Ganuva (ach)"]}, {"id": "H", "desc": "Silent Hei", "items": ["שִׂמְחָה", "שָׂפָה", "קְטַנָּה", "מַתָּנָה", "סוּכָּה", "מַפָּה", "מוֹרֶה", "קָנָה"], "labels": ["Silent Hei", "Silent Hei", "Silent Hei", "Silent Hei", "Silent Hei", "Silent Hei", "Silent Hei", "Silent Hei"]}, {"id": "I", "desc": "Sounded & Silent Yud", "items": ["יָדַי", "רָאוּי", "יָדָיו", "אֵלַי", "אֵלָיו", "רַגְלָיו", "בְּגָדָיו", "בָּנַי"], "labels": ["Sounded", "Sounded", "Silent", "Sounded", "Silent", "Silent", "Silent", "Sounded"]}];
+const retestCut = id => id === "A" ? RETEST_CUT.A : RETEST_CUT.other;
+function lvScores(name, win){
+  const out = {};
+  (diagMap[name + "|" + win] || []).forEach(str=>{
+    const m = String(str).match(/^([A-L]) (\d+)\/(\d+)/);
+    if(m && +m[3] > 0) out[m[1]] = { c:+m[2], t:+m[3], pct:+m[2] / +m[3] * 100 };
+  });
+  return out;
+}
+/* For one student: which levels need a retest, and how each retest went. */
+function retestStatus(name, base){
+  const o = lvScores(name, base), r = lvScores(name, base + " Retest");
+  const tested = RETEST_IDS.some(id => o[id]);
+  const levels = RETEST_IDS.filter(id => o[id] && o[id].pct < retestCut(id)).map(id=>{
+    const re = r[id] || null;
+    return { id, orig:o[id], re, status: !re ? "todo" : re.pct >= retestCut(id) ? "pass" : "again" };
+  });
+  const open = levels.filter(x => x.status !== "pass");
+  const state = !tested ? "untested" : !levels.length ? "allset" : open.length ? "needs" : "cleared";
+  return { state, levels, open };
+}
+let rtBase = "";
+function retestStudents(){
+  const cls = $("rtClass").value;
+  return (scopeRoster || []).filter(s => s.active && String(s.grade) === "2" && (!cls || s.section === cls));
+}
+function rtChip(x){
+  const n = x.id + " · " + RETEST_SHORT[x.id] + " ";
+  if(x.status === "pass") return `<span class="rt-chip pass">${n}✓ passed ${x.re.c}/${x.re.t}</span>`;
+  if(x.status === "again") return `<span class="rt-chip again">${n}${x.re.c}/${x.re.t} on retest · reteach and retest again</span>`;
+  return `<span class="rt-chip">${n}${x.orig.c}/${x.orig.t}</span>`;
+}
+function renderRetest(){
+  const list = retestStudents().map(s => ({ s, st: retestStatus(s.name, rtBase) }));
+  const order = { needs:0, cleared:1, allset:2, untested:3 };
+  const c = { needs:0, cleared:0, allset:0, untested:0 };
+  list.forEach(x => c[x.st.state]++);
+  $("rtCount").innerHTML = `<div><b style="color:var(--err)">${c.needs}</b><span>Need a retest</span></div><div><b style="color:var(--ok)">${c.cleared}</b><span>Passed the retest</span></div><div><b style="color:var(--grey)">${c.allset}</b><span>All set, no retest</span></div>` + (c.untested ? `<div><b style="color:var(--grey)">${c.untested}</b><span>Not tested yet</span></div>` : "");
+  const secs = [...new Set(list.map(x => x.s.section || ""))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
+  let h = "";
+  secs.forEach(sec=>{
+    const rows = list.filter(x => (x.s.section||"") === sec).sort((a,b)=> order[a.st.state]-order[b.st.state] || a.s.name.localeCompare(b.s.name));
+    if(secs.length > 1 || sec) h += `<div class="rt-sec">${esc(sec || "No class")}</div>`;
+    h += rows.map(x=>{
+      const st = x.st, nm = esc(x.s.name);
+      if(st.state === "allset") return `<div class="rt-row allset"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px">All skills passed. No retest needed.</span></span></div>`;
+      if(st.state === "untested") return `<div class="rt-row untested"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px;color:var(--grey)">No ${esc(rtBase)} test saved yet.</span></span></div>`;
+      const go = st.state === "cleared" ? "All retests passed" : `Retest ${st.open.length} skill${st.open.length===1?"":"s"} →`;
+      return `<button type="button" class="rt-row ${st.state}" data-rt="${nm}"><span class="rt-name">${nm}</span><span class="rt-chips">${st.levels.map(rtChip).join("")}</span><span class="rt-go">${go}</span></button>`;
+    }).join("");
+  });
+  $("rtList").innerHTML = h || `<div class="notice">No Grade 2 students in this selection.</div>`;
+}
+function openRetestList(){
+  const w = $("windowSel").value;
+  if(!w){ $("setupNotice").style.display = "block"; $("setupNotice").textContent = "Pick an assessment window first, then open the Retest List."; return; }
+  rtBase = w;
+  const secs = [...new Set((scopeRoster||[]).filter(s => s.active && String(s.grade) === "2").map(s => s.section).filter(Boolean))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
+  const cur = $("rtClass").value || $("classSel").value;
+  $("rtClass").innerHTML = (secs.length > 1 ? `<option value="">All Grade 2 classes</option>` : "") + secs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  if(secs.includes(cur)) $("rtClass").value = cur;
+  $("rtWho").textContent = w + " results";
+  renderRetest();
+  show("scr-retest");
+}
+function startRetest(name){
+  const st = (scopeRoster || []).find(s => s.name === name); if(!st) return;
+  const rs = retestStatus(name, rtBase); if(!rs.levels.length) return;
+  S.name = name; S.grade = "2"; S.window = rtBase + " Retest";
+  S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
+  S.retest = { base: rtBase, ids: rs.levels.map(x => x.id) };
+  $("whoami").textContent = name + " · Gr 2 · " + S.window;
+  $("diagWho").textContent = name + " · Grade 2 · " + S.window;
+  $("levelsTitleText").textContent = "Retest · only the skills this student needs";
+  DG.done = {}; loadPriorLevels(); renderLevels(); resetTagPanel("diag");
+  $("diagRetestBack").style.display = "none"; $("diagFinish").textContent = "Finish and Save Retest";
+  show("scr-levels");
+}
+function renderRetestLevels(){
+  const o = lvScores(S.name, S.retest.base);
+  $("lvlGrid").innerHTML = S.retest.ids.map(id=>{
+    const l = RETEST_LEVELS.find(x => x.id === id), r = DG.done[id], cut = retestCut(id);
+    const was = o[id] ? `<div class="lorig">${esc(S.retest.base)}: ${o[id].c}/${o[id].t} (${Math.round(o[id].pct)}%)</div>` : "";
+    let score = "<span class='lscore' style='color:var(--grey)'>Tap to give the retest</span>";
+    if(r){
+      const pct = Math.round(r.correct / r.total * 100), ok = pct >= cut;
+      score = `<span class="lscore ${ok ? "good" : "low"}">Retest: ${r.correct}/${r.total} · ${pct}% · ${ok ? "Passed ✓" : "Not yet, reteach"}${r.prior ? " · saved earlier" : ""}</span>`;
+    }
+    return `<div class="lvlcard" data-lvl="${id}"><div class="lid">${lvlName(id)}</div><div class="ldesc">${esc(l.desc)}</div>${was}${score}</div>`;
+  }).join("");
+  refreshDiagButtons();
+}
+function retestPrintHTML(){
+  const rows = retestStudents().map(s => ({ s, st: retestStatus(s.name, rtBase) })).filter(x => x.st.state === "needs" || x.st.state === "cleared")
+    .sort((a,b)=> String(a.s.section).localeCompare(String(b.s.section), undefined, {numeric:true}) || a.s.name.localeCompare(b.s.name));
+  const label = $("rtClass").value || "All Grade 2 classes";
+  const body = rows.map(x=>`<tr><td><b>${esc(x.s.name)}</b></td><td class="c">${esc(x.s.section||"")}</td><td>${x.st.levels.map(l=>`${l.id} · ${RETEST_SHORT[l.id]} (${l.orig.c}/${l.orig.t})${l.status==="pass"?" ✓ passed":l.status==="again"?" · retest again":""}`).join("<br>")}</td><td></td></tr>`).join("");
+  return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Grade 2 Kriah Retest List</div><div class="rr-sub">${esc(label)} &middot; based on ${esc(rtBase)} results &middot; printed ${fmtDate()}</div></div></div>
+    <div style="font-size:13.5px;margin-bottom:8px">Retest a skill if the score was under 75% (Letters: under 90%). Reteach first, then give the retest in the app. Students not listed passed every skill.</div>
+    <table class="rr-table"><thead><tr><th>Student</th><th>Class</th><th>Skills to retest (first score)</th><th>Notes</th></tr></thead><tbody>${body || "<tr><td colspan='4'>No students need a retest.</td></tr>"}</tbody></table></div>`;
+}
+$("retestBtn").addEventListener("click", openRetestList);
+$("rtClass").addEventListener("change", renderRetest);
+$("rtList").addEventListener("click", e=>{ const b = e.target.closest("[data-rt]"); if(b) startRetest(b.dataset.rt); });
+$("rtBack").addEventListener("click", ()=>show("scr-setup"));
+$("rtPrint").addEventListener("click", ()=>openRunRecord(retestPrintHTML(), "scr-retest", false));
+$("diagRetestBack").addEventListener("click", ()=>{ renderRetest(); show("scr-retest"); });
+function updateRetestBtn(){
+  const has = (scopeRoster || []).some(s => s.active && String(s.grade) === "2");
+  $("retestBtn").style.display = has ? "block" : "none";
+}
+
 /* ============ SIGN IN / SIGN OUT ============ */
 let resumeInfo = null, teacherOpenWindows = null;
 let teacherName = null, teacherRoster = null, teacherResults = null, teacherSections = null;
@@ -1792,6 +1955,7 @@ function enterAsTeacher(){
   $("examiner").value = ""; $("examinerBox").style.display = "none"; $("examinerToggle").style.display = "block";
   applyWindows(teacherOpenWindows);
   fillClasses();
+  updateRetestBtn();
   show("scr-setup");
 }
 function enterAsAdmin(){
@@ -1804,6 +1968,7 @@ function enterAsAdmin(){
   $("myClassBtn").style.display = "none";
   applyWindows(null);
   fillClasses();
+  updateRetestBtn();
   show("scr-setup");
 }
 let siMode = "teacher";
