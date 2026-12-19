@@ -236,6 +236,34 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 .sum-lbl span{font-weight:400; color:var(--grey);}
 .sum-skills{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;}
 .rr-miss-cell{direction:rtl; font-family:'David Libre',serif; font-size:15px; text-align:right;}
+.kr .res{display:flex;gap:16px;align-items:center;border-radius:12px;padding:14px 16px;background:#F3F6FC;margin-top:10px}
+.kr .res .L{width:72px;height:72px;flex:none;border-radius:14px;color:#fff;font:800 44px/72px Montserrat,sans-serif;text-align:center}
+.kr .res h3{font:800 19px Montserrat,sans-serif;margin:0 0 4px}
+.kr .res p{margin:0;font-size:14.5px;line-height:1.5}
+.kr .sc{margin-top:14px}
+.kr .sc .t{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;gap:8px;flex-wrap:wrap}
+.kr .sc .t span{font-weight:600;color:#5B6578}
+.kr .track{display:flex;height:22px;border-radius:6px;overflow:hidden;margin-top:4px}
+.kr .track div{color:#fff;font:800 11px 'Nunito Sans',sans-serif;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.kr .pin{position:relative;height:13px}
+.kr .pin i{position:absolute;top:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid #1E2430;transform:translateX(-7px)}
+.kr .tk{position:relative;height:15px;font-size:11px;color:#5B6578}
+.kr .tk b{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.kr h4{font:800 13px Montserrat,sans-serif;color:var(--navy);margin:12px 0 5px;border-bottom:1px solid #D5DCEA;padding-bottom:3px}
+.kr .how{font-size:13px;color:#5B6578;margin:6px 0 0;line-height:1.45}
+.kr .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.kr .two{grid-template-columns:minmax(0,1fr)}}
+.kr .box{border-left:5px solid var(--navy);background:#F3F6FC;border-radius:8px;padding:7px 11px;font-size:13px;line-height:1.45}
+.kr .box b.h{display:block;font-family:Montserrat,sans-serif;font-size:13px;margin-bottom:2px}
+.kr .sk{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #D5DCEA;padding:4px 0;font-size:13.5px;flex-wrap:wrap}
+.kr .sk .heb{font-family:'David Libre',serif;direction:rtl;font-size:19px}
+.kr table{width:100%;border-collapse:collapse;font-size:13px}
+.kr th{background:var(--navy);color:#fff;padding:5px 8px;font-size:12px}
+.kr td{border:1px solid #D5DCEA;padding:3px 8px;text-align:center;height:24px}
+.kr .sign{display:flex;gap:28px;margin-top:22px;font-size:12px;color:#5B6578}
+.kr .sign div{flex:1;border-top:1px solid #8A8578;padding-top:4px}
+.kr .foot{margin-top:10px;font-size:10.5px;color:#5B6578;border-top:1px solid #D5DCEA;padding-top:5px;line-height:1.4}
+.rr-break{break-before:page;page-break-before:always;margin-top:18px}
 @media print{ .rr-page{border:none; padding:0;} #scr-runrec .btn-primary, #scr-runrec .btn-ghost{display:none !important;} }
 
 @media print{
@@ -886,6 +914,7 @@ $("dashRunRecBtn").addEventListener("click", ()=>{
 });
 $("srBody").addEventListener("click", e=>{
   if(e.target.closest("#srRunRec") && srCurrent) openRunRecord(runRecordHTML(recFromRow(srCurrent, srFull)), "scr-studentres", false);
+  if(e.target.closest("#srReport") && srCurrent) openRunRecord(readingReportHTML(recFromRow(srCurrent, srFull)), "scr-studentres", false);
   const nm = srCurrentName, wn = srCurrentWindow;
   if(e.target.closest("#srDecRec")){
     const meta = diagMeta[nm + "|" + wn] || {};
@@ -2033,6 +2062,102 @@ function updateRetestBtn(){
   $("retestBtn").style.display = has ? "block" : "none";
 }
 
+
+/* ============ KRIAH READING REPORT (grades 3-5, for parents) ============ */
+const KR_COL = { E:"#2E7D4F", G:"#2F6FCC", S:"#C98A0B", N:"#C0392B" };
+const KR_WORD = { E:"Excellent", G:"Good", S:"Satisfactory", N:"Needs Improvement" };
+const KR_PLAN = {
+  Intensive:{ h:"Extra help with reading the words",
+    school:n=>`${n} will work in a small group or with our reading specialist on the skills below. At the next check, ${n} will read both passages and the word list again, and we will check every reading skill (Levels B to L).`,
+    home:n=>`Five minutes a day: ${n} reads the practice words aloud slowly, pointing to each word. Then read a short page together. Short and daily works better than long and rare.` },
+  Targeted:{ h:"Practice on a few skills",
+    school:n=>`${n} will practice the skills below in a small group in class. At the next check, ${n} will read both passages and the word list again, with a short check on just these skills.`,
+    home:n=>`Read the practice words aloud together a few times a week, and have ${n} read a short page aloud every day to build smooth reading.` },
+  Fluency:{ h:"Building reading speed",
+    school:n=>`${n} reads the words accurately but still reads slowly. In class, ${n} will reread familiar passages to build speed. At the next check, ${n} will read the two passages again.`,
+    home:n=>`Have ${n} read the same short page aloud two or three times in a row. Each time it gets smoother. A few minutes every day makes the difference.` },
+  Practice:{ h:"Keep practicing",
+    school:n=>`${n} is close to the goal. The teacher will send home a practice sheet with the words that were missed. No retest is needed.`,
+    home:n=>`Go over the practice sheet together, then have ${n} read a page aloud. Reading aloud every day builds speed and accuracy.` },
+  Secure:{ h:"Reading at the goal",
+    school:n=>`${n} reads at the goal for speed and accuracy. In class, ${n} will keep reading longer passages. No retest is needed.`,
+    home:n=>`Keep reading together every day. Ask ${n} to read aloud to a younger sibling or at the Shabbos table.` }
+};
+const KR_SKILL = { C:"Basic blending", D:"Cholom Vav & Shuruk", E:"Look-alike letters", F:"Final letters", G:"Patach Genuva", H:"Silent Hei", I:"Yud", J:"Double-duty Cholom", K:"Articulated Vav", L:"Shva Na / Nach" };
+const krOneIn = a => { if(a >= 99.95) return "no mistakes"; const n = Math.round(100/(100-a)); return n <= 2 ? "1 in every 2 words" : `1 in every ${n} words`; };
+const krEvery = a => "1 in " + Math.round(100/(100-a));
+function krScale(title, note, val, segs, min, max, ticks){
+  const pos = v => Math.max(0, Math.min(100, (v-min)/(max-min)*100)); let prev = min;
+  const bars = segs.map(([to,lab,c]) => { const w = pos(to) - pos(prev); prev = to; return `<div style="flex:${w};background:${c}">${w>8?esc(lab):""}</div>`; }).join("");
+  return `<div class="sc"><div class="t">${title}<span>${note||""}</span></div><div class="track">${bars}</div><div class="pin"><i style="left:${pos(val)}%"></i></div><div class="tk">${ticks.map(([v,l])=>`<b style="left:${pos(v)}%">${esc(l)}</b>`).join("")}</div></div>`;
+}
+/* Skill tags for a missed item: word list syllables come from the word bank, passage words from the tagger */
+function krSkillsOf(text, code){
+  if(code === "1"){
+    const w = (BANKS["35"].words || []).find(x => (x.segs||[]).includes(text));
+    return w ? String(w.skill).split("·") : [];
+  }
+  try{ return String(tagWord(text) || "").split("·").filter(Boolean); }catch(e){ return []; }
+}
+function krSkills(rec){
+  const t = rec.raw && rec.raw.tally || rec.tally || {};
+  const gp = group35(rec.grade, rec.raw);
+  const top = gp && gp.group === "Targeted" ? gp.levels.map(k => ({ k, n:+(t[k]||0) }))
+    : W35_SKILLS.map(k => ({ k, n:+(t[k]||0) })).filter(x => x.n >= 2).sort((a,b) => b.n - a.n || (b.k > a.k ? 1 : -1)).slice(0,3);
+  return top.map(x => {
+    const ex = [];
+    ["A","B","1"].forEach(code => {
+      const part = rec.parts.find(p => p.code === code); if(!part) return;
+      const words = part.items ? part.items.filter(i => i.err).map(i => ({ t:i.text, sk:String(i.skills||i.skill||"").split("·") })) : (part.missed||[]).map(m => ({ t:m, sk:krSkillsOf(m, code) }));
+      words.forEach(w => { if(ex.length < 4 && w.sk.includes(x.k) && !ex.includes(w.t)) ex.push(w.t); });
+    });
+    return { name:KR_SKILL[x.k] || x.k, n:x.n, ex };
+  });
+}
+function readingReportHTML(rec){
+  const g = String(rec.grade), c = calc35(g, rec.raw);
+  if(!c || c.nPass < 2) return `<div class="rr-page"><div class="notice">The Reading Report needs both Passage A and Passage B for this window.</div></div>`;
+  const st = (scopeRoster||[]).find(x => x.name === rec.name) || {};
+  const [cls, teacher] = String(st.section||"").split(" - ");
+  const n = rec.name.split(" ")[0];
+  const gp = group35(g, rec.raw), P = KR_PLAN[gp.group];
+  const L = L35[g], goal = W35.goal[g], gl = W35.gLine[g];
+  const capped = c.letter !== c.speedL;
+  const desc = c.accCap === "E" && !capped
+    ? `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>${c.acc >= 99.95 ? "no mistakes" : "about " + krOneIn(c.acc)}</b>, which meets the goal for accuracy.`
+    : `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>about ${krOneIn(c.acc)}</b>.` + (capped ? ` That reading pace earned ${c.speedL==="E"?"an":"a"} ${c.speedL}, but there were too many mistakes, so the letter is ${c.letter}.` : "");
+  const smax = Math.max(L.E*1.45, c.spd+6);
+  const sp = krScale("Reading speed: words read correctly in one minute", "", Math.min(c.spd, smax),
+    [[L.S,"N",KR_COL.N],[L.G,"S",KR_COL.S],[L.E,"G",KR_COL.G],[smax,"E",KR_COL.E]], 0, smax, [[L.S,L.S],[L.G,L.G],[L.E,L.E]]);
+  const ac = krScale(`Mistakes: ${c.acc >= 99.95 ? "none" : "about " + krOneIn(c.acc)}`, `Goal: no more than ${krEvery(goal)}`, Math.max(c.acc, 62),
+    [[75,"Many mistakes",KR_COL.N],[gl,"","#d9822b"],[goal,"",KR_COL.S],[100,"Goal",KR_COL.E]], 60, 100, [[75,"1 in 4"],[gl,krEvery(gl)],[goal,krEvery(goal)]]);
+  const skills = krSkills(rec);
+  /* growth table from every saved window */
+  const all = (activeResultsCache||[]).filter(r => r.name === rec.name);
+  const growth = ["Fall","Winter","Spring"].map(w => {
+    const r = all.filter(x => x.window === w).pop(), cc = r && calc35(g, r), gg = cc && cc.nPass === 2 ? group35(g, r) : null;
+    return cc && cc.nPass === 2
+      ? `<tr><td><b>${w}</b></td><td>${Math.round(cc.spd)}</td><td>${cc.acc >= 99.95 ? "none" : cc.acc <= 50 ? "1 in 2" : krEvery(cc.acc)}</td><td><b>${cc.letter}</b></td><td>${KR_PLAN[gg.group].h}</td></tr>`
+      : `<tr><td>${w}</td><td></td><td></td><td></td><td></td></tr>`;
+  }).join("");
+  const date = rec.date ? fmtDate(rec.date) : "";
+  return `<div class="rr-page kr">
+  <div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Reading Report</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center &middot; ${esc(rec.window)} ${new Date(rec.date||Date.now()).getFullYear()}</div></div></div>
+  <div class="rr-info"><div><b>Student:</b> ${esc(rec.name)}</div><div><b>Grade &middot; class:</b> ${esc(g)}${cls ? " &middot; " + esc(cls) : ""}</div><div><b>Teacher:</b> ${esc(teacher||"")}</div><div><b>Read on:</b> ${date}</div></div>
+  <div class="res"><div class="L" style="background:${KR_COL[c.letter]}">${c.letter}</div><div><h3>${KR_WORD[c.letter]}</h3><p>${desc}</p></div></div>
+  ${sp}${ac}
+  <p class="how">The letter comes from reading speed. Mistakes can lower it: more often than ${krEvery(goal)} words, the highest letter is G; more often than ${krEvery(gl)}, S; more often than 1 in 4, N.</p>
+  <h4>Next step: ${P.h}</h4>
+  <div class="two"><div class="box"><b class="h">In school</b>${P.school(n)}</div><div class="box" style="border-left-color:var(--gold)"><b class="h">At home</b>${P.home(n)}</div></div>
+  <h4>Skills to practice</h4>
+  ${skills.length ? skills.map(k => `<div class="sk"><span><b>${esc(k.name)}</b> &middot; ${k.n} mistakes</span><span class="heb">${k.ex.map(esc).join(" &middot; ")}</span></div>`).join("") : `<p class="how">No reading skill was missed more than once.</p>`}
+  <h4>Growth this year</h4>
+  <table><thead><tr><th>Window</th><th>Words correct a minute</th><th>Mistakes</th><th>Letter</th><th>Next step</th></tr></thead><tbody>${growth}</tbody></table>
+  <div class="sign"><div>Teacher</div><div>Rabbi Levi Solomon, Principal</div><div>Parent signature</div></div>
+  <div class="foot">Speed is the average of two short passages read for one minute each. The speed lines come from Emek's Fall 2026 readings and stay fixed all year, so growth shows. The mistake goal follows MaDYK, a Hebrew reading assessment used in Jewish day schools, and rises one step each grade. The running record is on the next page.</div>
+  </div><div class="rr-break">${runRecordHTML(rec)}</div>`;
+}
+
 /* ============ FALL LOCK + GRADES 3-5 WINTER PLAN ============ */
 /* Fall is closed: teachers cannot start or change Fall tests (they can still view Fall results). Admin can still open Fall to fix a mistake. */
 const FALL_LOCKED = true;
@@ -2433,6 +2558,7 @@ function openStudentResult(name, w, type){
   }
   if(!r) html += `<div id="srFull"></div>`;
   if(r) html += `<button class="btn-primary" id="srRunRec" style="margin-top:16px">Print Running Record</button>`;
+  if(r && is35(r.grade) && calc35(r.grade, r) && calc35(r.grade, r).nPass === 2) html += ` <button class="btn-primary" id="srReport" style="margin-top:16px">Print Reading Report</button>`;
   $("srBody").innerHTML = html;
   show("scr-studentres");
   srFull = null;
