@@ -735,6 +735,7 @@ function recFromRow(r, full){
   const g = r.grade, parts = [], m = r.missed || {}, det = (full && full.detail) || {};
   const add = (code, measure, score, kind, acc, read, errors) => parts.push({ code, title:partTitle(code,g), measure, score, band:bandFor(kind, score, g), acc, read, errors, missed:m[code]||[], items:itemsFromDetail(det[code]) });
   if(r.cspm != null) add("1","CSPM", r.cspm, "cspm", r.acc1, r.syllRead, r.syllErrors);
+  else if(r.syllRead != null && r.syllRead !== "") add("1","Untimed", "—", null, r.acc1, r.syllRead, r.syllErrors);
   if(r.wcpmA != null) add("A","WCPM", r.wcpmA, "wcpm", r.accA, r.wordsA, r.errA);
   if(r.wcpmB != null) add("B","WCPM", r.wcpmB, "wcpm", r.accB, r.wordsB, r.errB);
   const nt = full && full.notes;
@@ -1080,8 +1081,10 @@ $("beginBtn").addEventListener("click", ()=>{
 });
 
 
+/* Word list (Part 1) is untimed for grades 3-5 from Winter 2026-27 on: its speed was never part of the letter. */
+const WL_UNTIMED = g => ["3","4","5"].includes(String(g));
 /* ============ TIMED PROBE ENGINE ============ */
-function makeProbe(prefix, container, onDone, whole){
+function makeProbe(prefix, container, onDone, whole, untimed){
   const scr = $("scr-"+prefix);
   const svg = scr.querySelector(".ring"), prog = svg.querySelector(".prog"), txt = svg.querySelector("text");
   const CIRC = 2*Math.PI*27; prog.style.strokeDasharray = CIRC; prog.style.strokeDashoffset = 0;
@@ -1094,6 +1097,9 @@ function makeProbe(prefix, container, onDone, whole){
   const lastBtn = mk("lasterr", ""); bar.insertAdjacentElement("afterend", lastBtn);       /* mark the 60-second word as an error */
   const repickBtn = mk("repick", "Change where the minute ended"); bar.insertAdjacentElement("afterend", repickBtn);
   let t0=null, timer=null, elapsed=60, phase="idle", minuteIdx=-1, finalSaved=-1;
+  /* Untimed word list (grades 3-5): no clock. The student reads the whole list; only mistakes are marked. */
+  svg.style.display = untimed ? "none" : "";
+  if(untimed) msg.textContent = "Untimed. Tap Start, then have the student read the whole list. Tap any syllable the student misreads.";
   /* idle > running > picklast (mark where the student was at 60 sec) > continue (student finishes the page) > done.
      In "done" every tap still corrects the page, "Change where the minute ended" re-opens the pick (repick). */
   const total = () => container.querySelectorAll("[data-g]").length;
@@ -1122,15 +1128,22 @@ function makeProbe(prefix, container, onDone, whole){
     btn.style.display = "none"; if(cant) cant.style.display = "none";
   }
   function complete(finalIdx){
+    if(untimed){ minuteIdx = finalIdx; elapsed = t0 ? (Date.now()-t0)/1000 : 60; }
     setPhase("done"); container.classList.remove("pick-last");
     finalSaved = finalIdx;
     btn.style.display = "none"; if(cant) cant.style.display = "none";
     msg.textContent = "Done. You can still tap any word to correct it. Then continue.";
-    next.style.display = "block"; repickBtn.style.display = "";
+    next.style.display = "block"; repickBtn.style.display = untimed ? "none" : "";
     onDone(minuteIdx, elapsed, finalIdx);
     syncLast();
   }
   btn.addEventListener("click", ()=>{
+    if(phase==="idle" && untimed){
+      t0 = Date.now(); setPhase("continue");
+      btn.textContent = "Student finished the whole list"; if(cant) cant.style.display = "";
+      msg.textContent = "Untimed. Tap errors as you hear them. Tap Student finished the whole list when done.";
+      return;
+    }
     if(phase==="idle"){
       setPhase("running"); t0=Date.now(); timer=setInterval(tick,200);
       btn.textContent = whole ? "Student finished the whole page" : "Student finished page";
@@ -1203,9 +1216,9 @@ function buildP1(){
     const segs = [...grid.querySelectorAll(".seg")];
     segs.forEach(s=>{ s.classList.toggle("beyond", +s.dataset.g > finalIdx); s.classList.toggle("after", +s.dataset.g > lastIdx && +s.dataset.g <= finalIdx); });
     const allItems = segs.map(s=>({ g:+s.dataset.g, text:s.textContent, skill:(s.dataset.skill||"Gen").split("·")[0], skills:(s.dataset.skill||"Gen"), err:s.classList.contains("err"), read:+s.dataset.g<=lastIdx, checked:+s.dataset.g<=finalIdx }));
-    S.parts.p1 = { elapsed, allItems, total:allItems.length };
+    S.parts.p1 = { elapsed, allItems, total:allItems.length, untimed:WL_UNTIMED(S.grade) };
     recomputePart("p1");
-  }, true);
+  }, true, WL_UNTIMED(S.grade));
   grid.addEventListener("click", e=>{
     const sp = e.target.closest(".seg"); if(!sp) return;
     const ph = p1.getPhase();
@@ -1271,7 +1284,7 @@ function recomputePart(key){
   const read = P.allItems.filter(i=>i.read), errs = read.filter(i=>i.err);
   const rate = Math.round((read.length - errs.length) / P.elapsed * 60);
   P.read = read.length; P.errors = errs.length;
-  if(key === "p1") P.cspm = rate; else P.wcpm = rate;
+  if(key === "p1") P.cspm = P.untimed ? null : rate; else P.wcpm = rate;
   P.acc = read.length ? Math.round((read.length - errs.length) / read.length * 1000) / 10 : 0;
   /* SKILLS and missed words: every item the student read, including after the minute */
   const chk = P.allItems.filter(i=>i.checked != null ? i.checked : i.read), cerrs = chk.filter(i=>i.err);
@@ -1308,7 +1321,7 @@ async function showResults(recalc){
     if(P.checked != null && P.checked > P.read) sub += `<div style="margin-top:4px">Whole page: ${P.checked} of ${P.total} read &middot; ${P.checkedErrors} error${P.checkedErrors===1?"":"s"}</div>`;
     return `<div class="card"><div class="n">${val}</div><div class="l">${lbl}</div><div style="font-size:12px;color:var(--grey);margin-top:6px">${sub}</div>${bt?`<span class="band-tag">${bt}</span>`:""}</div>`;
   };
-  if(p1r){ cards += mcard(p1r, p1r.cspm, "CSPM · word list", "cspm"); accs.push(p1r.acc); }
+  if(p1r){ cards += p1r.untimed ? mcard(p1r, p1r.acc + "%", "Word list · untimed (accuracy)", null) : mcard(p1r, p1r.cspm, "CSPM · word list", "cspm"); accs.push(p1r.acc); }
   if(A){ cards += mcard(A, A.wcpm, "WCPM · familiar", "wcpm"); accs.push(A.acc); }
   if(B){ cards += mcard(B, B.wcpm, "WCPM · unfamiliar", "wcpm"); accs.push(B.acc); }
   $("cards").innerHTML = cards || "<div class='card'><div class='l'>No parts administered</div></div>";
@@ -2320,6 +2333,7 @@ function openStudentResult(name, w, type){
     const g = r.grade;
     const dcard = (val, lbl, acc, read, errs, kind) => `<div class="card"><div class="n">${val}</div><div class="l">${lbl}</div><div style="font-size:12px;color:var(--grey);margin-top:6px">${acc==null||acc===""?"":"Accuracy "+acc+"% &middot; "}${read==null||read===""?"":read+" read &middot; "}${errs==null||errs===""?"":errs+" error"+(+errs===1?"":"s")}</div>${bandTag(bandFor(kind, val, g))}</div>`;
     if(r.cspm != null && r.cspm !== "") cards += dcard(r.cspm, "CSPM · word list", r.acc1, r.syllRead, r.syllErrors, "cspm");
+    else if(r.syllRead != null && r.syllRead !== "") cards += dcard((r.acc1 != null && r.acc1 !== "" ? r.acc1 + "%" : "—"), "Word list · untimed (accuracy)", null, r.syllRead, r.syllErrors, null);
     if(r.wcpmA != null && r.wcpmA !== "") cards += dcard(r.wcpmA, "WCPM · familiar", r.accA, r.wordsA, r.errA, "wcpm");
     if(r.wcpmB != null && r.wcpmB !== "") cards += dcard(r.wcpmB, "WCPM · unfamiliar", r.accB, r.wordsB, r.errB, "wcpm");
     html += `<h2 class="step">Fluency Exam <span class="hint">Parts: ${r.parts||"—"}</span></h2>`;
