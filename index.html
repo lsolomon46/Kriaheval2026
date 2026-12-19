@@ -2086,10 +2086,11 @@ const KR_PLAN = {
 const KR_SKILL = { C:"Basic blending", D:"Cholom Vav & Shuruk", E:"Look-alike letters", F:"Final letters", G:"Patach Genuva", H:"Silent Hei", I:"Yud", J:"Double-duty Cholom", K:"Articulated Vav", L:"Shva Na / Nach" };
 const krOneIn = a => { if(a >= 99.95) return "no mistakes"; const n = Math.round(100/(100-a)); return n <= 2 ? "1 in every 2 words" : `1 in every ${n} words`; };
 const krEvery = a => "1 in " + Math.round(100/(100-a));
-function krScale(title, note, val, segs, min, max, ticks){
+function krScale(title, note, val, segs, min, max, ticks, was){
   const pos = v => Math.max(0, Math.min(100, (v-min)/(max-min)*100)); let prev = min;
   const bars = segs.map(([to,lab,c]) => { const w = pos(to) - pos(prev); prev = to; return `<div style="flex:${w};background:${c}">${w>8?esc(lab):""}</div>`; }).join("");
-  return `<div class="sc"><div class="t">${title}<span>${note||""}</span></div><div class="track">${bars}</div><div class="pin"><i style="left:${pos(val)}%"></i></div><div class="tk">${ticks.map(([v,l])=>`<b style="left:${pos(v)}%">${esc(l)}</b>`).join("")}</div></div>`;
+  const ghost = was != null ? `<i style="left:${pos(was)}%;opacity:.3"></i><em style="position:absolute;top:-1px;left:${pos(was)}%;transform:translateX(${pos(was) > pos(val) ? "10px" : "calc(-100% - 10px)"});font:700 10px 'Nunito Sans',sans-serif;color:#8A93A6;font-style:normal;white-space:nowrap">Fall</em>` : "";
+  return `<div class="sc"><div class="t">${title}<span>${note||""}</span></div><div class="track">${bars}</div><div class="pin">${ghost}<i style="left:${pos(val)}%"></i></div><div class="tk">${ticks.map(([v,l])=>`<b style="left:${pos(v)}%">${esc(l)}</b>`).join("")}</div></div>`;
 }
 /* Skill tags for a missed item: word list syllables come from the word bank, passage words from the tagger */
 function krSkillsOf(text, code){
@@ -2126,11 +2127,13 @@ function readingReportHTML(rec){
   const desc = c.accCap === "E" && !capped
     ? `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>${c.acc >= 99.95 ? "no mistakes" : "about " + krOneIn(c.acc)}</b>, which meets the goal for accuracy.`
     : `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>about ${krOneIn(c.acc)}</b>.` + (capped ? ` That reading pace earned ${c.speedL==="E"?"an":"a"} ${c.speedL}, but there were too many mistakes, so the letter is ${c.letter}.` : "");
-  const smax = Math.max(L.E*1.45, c.spd+6);
+  const fr = rec.window !== "Fall" ? (activeResultsCache||[]).filter(r => r.name === rec.name && r.window === "Fall").pop() : null;
+  const fc = fr ? calc35(g, fr) : null, fOK = fc && fc.nPass === 2;
+  const smax = Math.max(L.E*1.45, c.spd+6, fOK ? fc.spd+6 : 0);
   const sp = krScale("Reading speed: words read correctly in one minute", "", Math.min(c.spd, smax),
-    [[L.S,"N",KR_COL.N],[L.G,"S",KR_COL.S],[L.E,"G",KR_COL.G],[smax,"E",KR_COL.E]], 0, smax, [[L.S,L.S],[L.G,L.G],[L.E,L.E]]);
+    [[L.S,"N",KR_COL.N],[L.G,"S",KR_COL.S],[L.E,"G",KR_COL.G],[smax,"E",KR_COL.E]], 0, smax, [[L.S,L.S],[L.G,L.G],[L.E,L.E]], fOK ? fc.spd : null);
   const ac = krScale(`Mistakes: ${c.acc >= 99.95 ? "none" : "about " + krOneIn(c.acc)}`, `Goal: no more than ${krEvery(goal)}`, Math.max(c.acc, 62),
-    [[75,"Many mistakes",KR_COL.N],[gl,"","#d9822b"],[goal,"",KR_COL.S],[100,"Goal",KR_COL.E]], 60, 100, [[75,"1 in 4"],[gl,krEvery(gl)],[goal,krEvery(goal)]]);
+    [[75,"Many mistakes",KR_COL.N],[gl,"","#d9822b"],[goal,"",KR_COL.S],[100,"Goal",KR_COL.E]], 60, 100, [[75,"1 in 4"],[gl,krEvery(gl)],[goal,krEvery(goal)]], fOK ? Math.max(fc.acc, 62) : null);
   const skills = krSkills(rec);
   /* growth table from every saved window */
   const all = (activeResultsCache||[]).filter(r => r.name === rec.name);
@@ -2146,6 +2149,7 @@ function readingReportHTML(rec){
   <div class="rr-info"><div><b>Student:</b> ${esc(rec.name)}</div><div><b>Grade &middot; class:</b> ${esc(g)}${cls ? " &middot; " + esc(cls) : ""}</div><div><b>Teacher:</b> ${esc(teacher||"")}</div><div><b>Read on:</b> ${date}</div></div>
   <div class="res"><div class="L" style="background:${KR_COL[c.letter]}">${c.letter}</div><div><h3>${KR_WORD[c.letter]}</h3><p>${desc}</p></div></div>
   ${sp}${ac}
+  ${fOK ? `<p class="how">The faded marker shows where ${esc(n)} was in Fall (${Math.round(fc.spd)} words a minute, letter ${fc.letter}).</p>` : ""}
   <p class="how">The letter comes from reading speed. Mistakes can lower it: more often than ${krEvery(goal)} words, the highest letter is G; more often than ${krEvery(gl)}, S; more often than 1 in 4, N.</p>
   <h4>Next step: ${P.h}</h4>
   <div class="two"><div class="box"><b class="h">In school</b>${P.school(n)}</div><div class="box" style="border-left-color:var(--gold)"><b class="h">At home</b>${P.home(n)}</div></div>
