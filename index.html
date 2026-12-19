@@ -683,7 +683,8 @@ function classSummaryHTML(ctxRows, w){
   const total = eligible.length, tested = res.length;
   const med = k => median(res.map(r=>r[k]).filter(v=>v!=null));
   const cnt = k => res.filter(r=>r[k]!=null).length;
-  const lows = res.map(r=>{ const a=[r.acc1,r.accA,r.accB].filter(v=>v!=null); return a.length ? Math.min(...a) : null; }).filter(v=>v!=null);
+  const all35 = res.length && res.every(r=>is35(r.grade));
+  const lows = res.map(r=>{ const c = calc35(r.grade, r); if(c && c.nPass === 2) return c.acc; const a=[r.acc1,r.accA,r.accB].filter(v=>v!=null && v!==""); return a.length ? Math.min(...a) : null; }).filter(v=>v!=null);
   const avgAcc = lows.length ? Math.round(lows.reduce((a,b)=>a+b,0)/lows.length*10)/10 : null;
   const card = (n,l,sub) => `<div class="sum-card"><div class="n">${n==null?"—":n}</div><div class="l">${l}</div>${sub?`<div class="s">${sub}</div>`:""}</div>`;
   let h = `<div class="sum-wrap"><div class="sum-title">Class summary</div><div class="sum-sub">${tested} of ${total} students tested in ${esc(w)}. Medians are used so one very high or low score does not skew the picture.</div>`;
@@ -693,7 +694,7 @@ function classSummaryHTML(ctxRows, w){
     card(med("cspm"),"Median CSPM · word list",`${cnt("cspm")} tested`) +
     card(med("wcpmA"),"Median WCPM · familiar",`${cnt("wcpmA")} tested`) +
     card(med("wcpmB"),"Median WCPM · unfamiliar",`${cnt("wcpmB")} tested`) +
-    card(avgAcc==null?null:avgAcc+"%","Average accuracy","lowest part per student") + `</div>`;
+    card(avgAcc==null?null:avgAcc+"%","Average accuracy", all35 ? "Passage A + B together" : "lowest part per student") + `</div>`;
   const bar = (label, key, bandKey) => {
     const c = {Benchmark:0,Strategic:0,Intensive:0}; res.forEach(r=>{ const b = bandFor(key==="cspm"?"cspm":"wcpm", r[key], r.grade); if(b) c[b]++; });
     const n = c.Benchmark + c.Strategic + c.Intensive; if(!n) return "";
@@ -701,6 +702,17 @@ function classSummaryHTML(ctxRows, w){
     return `<div class="sum-lbl">${label} <span>(${n} tested)</span></div><div class="sum-bar">${seg(c.Benchmark,"#2E7D4F","Benchmark")}${seg(c.Strategic,"#C9A227","Strategic")}${seg(c.Intensive,"#C0392B","Intensive")}</div>`;
   };
   h += bar("Word list · CSPM","cspm","band1") + bar("Passage A · familiar","wcpmA","bandA") + bar("Passage B · unfamiliar","wcpmB","bandB");
+  const lc = {E:0,G:0,S:0,N:0}; res.forEach(r=>{ const c = calc35(r.grade, r); if(c && c.nPass === 2) lc[c.letter]++; });
+  const ln = lc.E + lc.G + lc.S + lc.N;
+  if(ln){
+    const col = {E:"#2E7D4F", G:"#3B6FB6", S:"#C9A227", N:"#C0392B"};
+    h += `<div class="sum-lbl">Letters <span>(${ln} with both passages)</span></div><div class="sum-bar">${["E","G","S","N"].map(k=>lc[k]?`<div style="flex:${lc[k]}; background:${col[k]}">${lc[k]} ${k}</div>`:"").join("")}</div>`;
+    if(w === "Fall"){
+      const gc = {}; res.forEach(r=>{ const gp = group35(r.grade, r); if(gp) gc[gp.group] = (gc[gp.group]||0) + 1; });
+      const gcol = {Intensive:"#C0392B", Targeted:"#D9822B", Fluency:"#C9A227", Practice:"#3B6FB6", Secure:"#2E7D4F"};
+      h += `<div class="sum-lbl">Winter groups</div><div class="sum-bar">${["Intensive","Targeted","Fluency","Practice","Secure"].map(k=>gc[k]?`<div style="flex:${gc[k]}; background:${gcol[k]}">${gc[k]} ${k}</div>`:"").join("")}</div>`;
+    }
+  }
   const sums = {}; res.forEach(r=>Object.entries(r.tally||{}).forEach(([k,v])=>{ if(k!=="Gen" && SKILLS.includes(k)) sums[k]=(sums[k]||0)+v; }));
   const top = Object.entries(sums).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
   h += `<div class="sum-lbl">Top skills to target <span>(total errors across the class)</span></div>` +
@@ -720,9 +732,12 @@ function recFromLive(){
     const P = S.parts[key]; if(!P) return;
     const score = code==="1" ? P.cspm : P.wcpm;
     const band = bandFor(code==="1" ? "cspm" : "wcpm", score, g);
-    parts.push({ code, title:partTitle(code,g), measure: code==="1" ? "CSPM" : "WCPM", score, band, acc:P.acc, read:P.read, errors:P.errors, items:P.allItems, missed:P.missedWords||[] });
+    const ut = code==="1" && P.untimed;
+    parts.push({ code, title:partTitle(code,g), measure: ut ? "Untimed" : code==="1" ? "CSPM" : "WCPM", score: ut ? "—" : score, band, acc:P.acc, read:P.read, errors:P.errors, items:P.allItems, missed:P.missedWords||[], untimed:ut });
   });
-  return { name:r.name, grade:g, window:r.window, date:r.timestamp, examiner:r.examiner, tally:r.tally||{}, parts,
+  const A = S.parts.pA, B = S.parts.pB;
+  const raw = { wcpmA:A?A.wcpm:null, wordsA:A?A.read:null, errA:A?A.errors:null, wcpmB:B?B.wcpm:null, wordsB:B?B.read:null, errB:B?B.errors:null, tally:r.tally||{} };
+  return { name:r.name, grade:g, window:r.window, date:r.timestamp, examiner:r.examiner, tally:r.tally||{}, parts, raw,
            notes:{ rs:r.readingStyle||[], bh:r.behavior||[], txt:r.notes||"" }, live:true };
 }
 /* Rebuild the word-by-word items of one part from the compact record saved in the Sheet. */
@@ -735,11 +750,11 @@ function recFromRow(r, full){
   const g = r.grade, parts = [], m = r.missed || {}, det = (full && full.detail) || {};
   const add = (code, measure, score, kind, acc, read, errors) => parts.push({ code, title:partTitle(code,g), measure, score, band:bandFor(kind, score, g), acc, read, errors, missed:m[code]||[], items:itemsFromDetail(det[code]) });
   if(r.cspm != null) add("1","CSPM", r.cspm, "cspm", r.acc1, r.syllRead, r.syllErrors);
-  else if(r.syllRead != null && r.syllRead !== "") add("1","Untimed", "—", null, r.acc1, r.syllRead, r.syllErrors);
+  else if(r.syllRead != null && r.syllRead !== ""){ add("1","Untimed", "—", null, r.acc1, r.syllRead, r.syllErrors); parts[parts.length-1].untimed = true; }
   if(r.wcpmA != null) add("A","WCPM", r.wcpmA, "wcpm", r.accA, r.wordsA, r.errA);
   if(r.wcpmB != null) add("B","WCPM", r.wcpmB, "wcpm", r.accB, r.wordsB, r.errB);
   const nt = full && full.notes;
-  return { name:r.name, grade:g, window:r.window, date:r.ts, examiner:r.examiner, tally:r.tally||{}, parts,
+  return { name:r.name, grade:g, window:r.window, date:r.ts, examiner:r.examiner, tally:r.tally||{}, parts, raw:r,
            notes: nt ? { rs:nt.readingStyle||[], bh:nt.behavior||[], txt:nt.text||"" } : null, live:false };
 }
 function benchLine(code, g){
@@ -751,6 +766,7 @@ function runRecordHTML(rec){
   let h = `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Running Record</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center</div></div></div>`;
   h += `<div class="rr-info"><div><b>Student:</b> ${esc(rec.name)}</div><div><b>Grade:</b> ${esc(g)}</div><div><b>Window:</b> ${esc(rec.window)}</div><div><b>Date:</b> ${fmtDate(rec.date)}</div><div><b>Examiner:</b> ${esc(rec.examiner||"—")}</div><div><b>Parts given:</b> ${rec.parts.map(x=>x.code).join(" + ") || "none"}</div></div>`;
   if(!rec.parts.length) return h + `<div class="notice">No fluency parts were saved for this student and window.</div></div>`;
+  h += grade35BoxHTML(rec);
   h += `<table class="rr-table"><thead><tr><th>Part</th><th>Score</th>${BENCH.enabled?"<th>Level</th>":""}<th>Accuracy</th><th>Read</th><th>Errors</th></tr></thead><tbody>` +
     rec.parts.map(x=>`<tr><td><b>${x.title}</b><div style="font-size:11.5px;color:var(--grey)">${benchLine(x.code,g)}</div></td><td class="c"><b style="font-size:17px">${x.score}</b><div style="font-size:11.5px;color:var(--grey)">${x.measure}</div></td>${BENCH.enabled?`<td class="c">${pill(x.band)}</td>`:""}<td class="c">${x.acc==null?"—":x.acc+"%"}</td><td class="c">${x.read==null?"—":x.read}</td><td class="c">${x.errors==null?"—":x.errors}</td></tr>`).join("") + `</tbody></table>`;
   rec.parts.forEach(x=>{
@@ -759,7 +775,7 @@ function runRecordHTML(rec){
       const lastRead = Math.max(-1, ...x.items.filter(i=>i.read).map(i=>i.g));
       h += `<div class="rr-text">` + x.items.map(i=>{
         const cls = ["rw"]; if(i.err) cls.push("err"); const chk = i.checked != null ? i.checked : i.read; if(!chk) cls.push("beyond"); else if(!i.read) cls.push("after");
-        return `<span class="${cls.join(" ")}">${esc(i.text)}</span>` + (i.g === lastRead ? `<span class="rr-stop">&#8741; 60 sec</span>` : "");
+        return `<span class="${cls.join(" ")}">${esc(i.text)}</span>` + (i.g === lastRead && !x.untimed ? `<span class="rr-stop">&#8741; 60 sec</span>` : "");
       }).join(" ") + `</div>`;
     } else {
       h += x.missed.length ? `<div class="rr-missed">${x.missed.map(esc).join(" &nbsp; ")}</div>` : `<div class="rr-note" style="margin:0">No missed items recorded for this part.</div>`;
@@ -831,21 +847,25 @@ function classRecordHTML(rows, w, label){
   const cell = (score, band) => score==null ? `<td class="c" style="color:#8A8578">—</td>` : `<td class="c" style="background:${bandBg[band]||"#fff"}"><b>${score}</b>${band?`<div style="font-size:11px">${band}</div>`:""}</td>`;
   const needFluency = rows.some(s=>!isDecodingOnly(s.grade) || (activeResultsCache||[]).some(x=>x.name===s.name && x.window===w));
   const decHTML = classDecodingHTML(rows, w);
+  const has35 = rows.some(s=>is35(s.grade));
   if(!needFluency){
     return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Class Running Record &middot; Decoding</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>${decHTML || "<div class='notice' style='margin-top:12px'>No decoding levels have been saved for this class and window yet.</div>"}</div>`;
   }
   const body = rows.map(s=>{
     const r = (activeResultsCache||[]).filter(x=>x.name===s.name && x.window===w).pop();
-    if(!r) return `<tr><td>${esc(s.name)}</td><td class="c">${esc(s.grade)}</td><td class="c" colspan="5" style="color:#8A8578">Not tested this window</td><td></td></tr>`;
-    const accs = [r.acc1, r.accA, r.accB].filter(v=>v!=null);
-    const low = accs.length ? Math.min(...accs) : null;
+    if(!r) return `<tr><td>${esc(s.name)}</td><td class="c">${esc(s.grade)}</td><td class="c" colspan="${has35?7:5}" style="color:#8A8578">Not tested this window</td><td></td></tr>`;
+    const accs = [r.acc1, r.accA, r.accB].filter(v=>v!=null && v!=="");
+    const c35 = calc35(r.grade, r);
+    const low = c35 ? Math.round(c35.acc*10)/10 : accs.length ? Math.min(...accs) : null;
+    const gp = c35 && w === "Fall" ? group35(r.grade, r) : null;
+    const extra = has35 ? (c35 && c35.nPass === 2 ? `<td class="c" style="background:${LETTER_BG[c35.letter]}"><b style="font-size:16px">${c35.letter}</b></td><td class="c">${gp ? `<b>${gp.group}</b>${gp.levels.length && gp.group==="Targeted" ? `<div style="font-size:11px">${gp.levels.join(", ")}</div>` : gp.group==="Intensive" ? `<div style="font-size:11px">B–L</div>` : ""}` : "—"}</td>` : `<td class="c">—</td><td class="c">—</td>`) : "";
     const skills = SKILLS.filter(k=>(r.tally||{})[k] >= 2).join(", ") || "—";
     const missed = [...new Set(Object.values(r.missed||{}).flat())].slice(0,8);
-    return `<tr><td><b>${esc(s.name)}</b></td><td class="c">${esc(s.grade)}</td>${cell(r.cspm,bandFor("cspm",r.cspm,r.grade))}${cell(r.wcpmA,bandFor("wcpm",r.wcpmA,r.grade))}${cell(r.wcpmB,bandFor("wcpm",r.wcpmB,r.grade))}<td class="c">${low==null?"—":low+"%"}</td><td class="c">${skills}</td><td class="rr-miss-cell">${missed.map(esc).join(" ") || "—"}</td></tr>`;
+    return `<tr><td><b>${esc(s.name)}</b></td><td class="c">${esc(s.grade)}</td>${cell(r.cspm,bandFor("cspm",r.cspm,r.grade))}${cell(r.wcpmA,bandFor("wcpm",r.wcpmA,r.grade))}${cell(r.wcpmB,bandFor("wcpm",r.wcpmB,r.grade))}<td class="c">${low==null?"—":low+"%"}</td>${extra}<td class="c">${skills}</td><td class="rr-miss-cell">${missed.map(esc).join(" ") || "—"}</td></tr>`;
   }).join("");
   return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Class Running Record</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>
-    ${classSummaryHTML(rows, w)}<div class="rr-scroll" style="margin-top:12px"><table class="rr-table rr-class"><thead><tr><th>Student</th><th>Gr</th><th>Word list (CSPM)</th><th>Passage A (WCPM)</th><th>Passage B (WCPM)</th><th>Lowest accuracy</th><th>Skills to target (2+ errors)</th><th>Missed items</th></tr></thead><tbody>${body}</tbody></table></div>
-    ${BENCH.enabled?`<div class="rr-note">Level colors: green = Benchmark, yellow = Strategic, red = Intensive.</div>`:""}${decHTML}</div>`;
+    ${classSummaryHTML(rows, w)}<div class="rr-scroll" style="margin-top:12px"><table class="rr-table rr-class"><thead><tr><th>Student</th><th>Gr</th><th>Word list (CSPM)</th><th>Passage A (WCPM)</th><th>Passage B (WCPM)</th><th>${has35?"Accuracy (A+B)":"Lowest accuracy"}</th>${has35?`<th>Letter</th><th>${w==="Fall"?"Winter group":"Group"}</th>`:""}<th>Skills to target (2+ errors)</th><th>Missed items</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${BENCH.enabled?`<div class="rr-note">Level colors: green = Benchmark, yellow = Strategic, red = Intensive.</div>`:""}${has35?`<div class="rr-note">Grades 3–5: the letter comes from speed (average of Passage A and B) and can be lowered by mistakes on both passages together. Grade ${[...new Set(rows.filter(s=>is35(s.grade)).map(s=>s.grade))].join("/")} goal: ${[...new Set(rows.filter(s=>is35(s.grade)).map(s=>W35.goal[s.grade]+"%"))].join("/")} accuracy.</div>`:""}${decHTML}</div>`;
 }
 let rrReturnTo = "scr-setup";
 function openRunRecord(html, returnTo, landscape){
@@ -2039,15 +2059,30 @@ function fallRow35(name){
   const m = src.filter(r => r.name === name && r.window === "Fall");
   return m.length ? m[m.length-1] : null;
 }
+/* Letter lines for grades 3-5 (Fall 2026 lines, frozen). Speed sets the letter; accuracy can only lower it. */
+const L35 = { 3:{E:26.5, G:15, S:10}, 4:{E:30.5, G:18.5, S:13}, 5:{E:37.5, G:24, S:15} };
+const LORD = ["N","S","G","E"];
+const blank35 = v => v == null || v === "";
+/* r = a results row (wcpmA, wordsA, errA, wcpmB, wordsB, errB). Returns speed, A+B accuracy and the letter. */
+function calc35(g, r){
+  g = String(g); if(!is35(g) || !r) return null;
+  let rd = 0, er = 0;
+  [["wordsA","errA"],["wordsB","errB"]].forEach(([w,e]) => { if(!blank35(r[w]) && !blank35(r[e])){ rd += +r[w]; er += +r[e]; } });
+  if(!rd) return null;
+  const acc = 100 * (rd - er) / rd;
+  const ws = [r.wcpmA, r.wcpmB].filter(v => !blank35(v)).map(Number);
+  const spd = ws.length ? ws.reduce((a,b)=>a+b,0) / ws.length : 0;
+  const L = L35[g], speedL = spd >= L.E ? "E" : spd >= L.G ? "G" : spd >= L.S ? "S" : "N";
+  const accCap = acc >= W35.goal[g] ? "E" : acc >= W35.gLine[g] ? "G" : acc >= 75 ? "S" : "N";
+  const letter = LORD[Math.min(LORD.indexOf(speedL), LORD.indexOf(accCap))];
+  return { acc, spd, read:rd, errs:er, nPass:ws.length, speedL, accCap, letter };
+}
 function plan35(name, grade){
   const g = String(grade), r = fallRow35(name);
   if(!r) return { group:null };
-  let rd = 0, er = 0;
-  [["wordsA","errA"],["wordsB","errB"]].forEach(([w,e]) => { if(r[w] != null && r[e] != null){ rd += +r[w]; er += +r[e]; } });
-  if(!rd) return { group:null };
-  const acc = 100 * (rd - er) / rd;
-  const ws = [r.wcpmA, r.wcpmB].filter(v => v != null).map(Number);
-  const spd = ws.length ? ws.reduce((a,b)=>a+b,0) / ws.length : 0;
+  const c = calc35(g, r);
+  if(!c) return { group:null };
+  const acc = c.acc, spd = c.spd;
   let group;
   if(acc < 75) group = "Intensive";
   else if(acc < W35.gLine[g]) group = "Targeted";
@@ -2060,7 +2095,49 @@ function plan35(name, grade){
     levels = W35_SKILLS.map(s => ({ s, v:+(t[s]||0) })).filter(x => x.v > 0)
       .sort((a,b) => b.v - a.v || (b.s > a.s ? 1 : b.s < a.s ? -1 : 0)).slice(0,3).map(x => x.s);
   }
-  return { group, acc, spd, levels, parts:W35_GROUP[group].parts };
+  return { group, acc, spd, levels, parts:W35_GROUP[group].parts, letter:c.letter };
+}
+/* Group from a row directly (used on Fall running records) */
+function group35(g, r){
+  const c = calc35(g, r); if(!c) return null;
+  g = String(g);
+  const group = c.acc < 75 ? "Intensive" : c.acc < W35.gLine[g] ? "Targeted" : c.spd < W35.speedG[g] ? "Fluency" : c.acc < W35.goal[g] ? "Practice" : "Secure";
+  let levels = [];
+  if(group === "Intensive") levels = W35_ALL.slice();
+  if(group === "Targeted"){
+    const t = r.tally || {};
+    levels = W35_SKILLS.map(s => ({ s, v:+(t[s]||0) })).filter(x => x.v > 0)
+      .sort((a,b) => b.v - a.v || (b.s > a.s ? 1 : b.s < a.s ? -1 : 0)).slice(0,3).map(x => x.s);
+  }
+  return { group, levels };
+}
+const LETTER_WORD = { E:"Excellent", G:"Good", S:"Satisfactory", N:"Needs improvement" };
+const LETTER_BG = { E:"#E3F1E8", G:"#E6EEF8", S:"#FBF3D9", N:"#FBEAE8" };
+const oneIn = acc => acc >= 99.95 ? "no mistakes" : "about 1 mistake in " + Math.round(100 / (100 - acc)) + " words";
+/* The grade box at the top of a grades 3-5 running record */
+function grade35BoxHTML(rec){
+  const g = String(rec.grade); if(!is35(g)) return "";
+  const c = calc35(g, rec.raw);
+  if(!c || c.nPass < 2) return `<div class="rr-note" style="margin:10px 0">Letter grade: needs both Passage A and Passage B.</div>`;
+  const L = L35[g];
+  const capSay = { E:`at or above the ${W35.goal[g]}% goal, so it keeps the speed letter`, G:`${W35.gLine[g]}% to under ${W35.goal[g]}%, so the letter can be no higher than G`, S:`75% to under ${W35.gLine[g]}%, so the letter can be no higher than S`, N:`under 75%, so the letter is N` }[c.accCap];
+  const lowered = c.letter !== c.speedL;
+  let h = `<div style="display:flex;gap:14px;align-items:stretch;margin:12px 0 4px;border:1px solid #D9D4C7;border-radius:10px;overflow:hidden">
+    <div style="background:${LETTER_BG[c.letter]};min-width:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px">
+      <div style="font-size:40px;font-weight:800;line-height:1">${c.letter}</div><div style="font-size:11.5px;margin-top:4px">${LETTER_WORD[c.letter]}</div></div>
+    <div style="padding:10px 12px 10px 0;font-size:13.5px;line-height:1.65">
+      <div><b>Speed:</b> ${Math.round(c.spd*10)/10} words a minute (average of Passage A and B) &rarr; <b>${c.speedL}</b>
+        <span style="color:#6b665c;font-size:12px">&nbsp;Grade ${g} lines: E ${L.E}+, G ${L.G}+, S ${L.S}+</span></div>
+      <div><b>Accuracy:</b> ${Math.round(c.acc*10)/10}% on both passages (${c.errs} mistakes in ${c.read} words, ${oneIn(c.acc)}): ${capSay}.</div>
+      <div><b>Letter:</b> ${c.letter}${lowered ? ` (speed alone was ${c.speedL}; mistakes lowered it)` : ""}.</div>`;
+  if(rec.window === "Fall" && rec.raw){
+    const gp = group35(g, rec.raw);
+    if(gp){
+      const lv = gp.group === "Intensive" ? " Levels B to L." : gp.levels.length ? " Levels: " + gp.levels.map(x => x + " (" + W35_NAME[x] + ")").join(", ") + "." : "";
+      h += `<div style="margin-top:4px"><b>Winter plan:</b> ${gp.group}. ${esc(W35_GROUP[gp.group].say.replace(" below",""))}.${lv}</div>`.replace("..", ".");
+    }
+  }
+  return h + `</div></div>`;
 }
 function status35(name, grade){
   const p = plan35(name, grade);
