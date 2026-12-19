@@ -216,6 +216,12 @@ table.rr-table td.c{text-align:center;}
 .mkl.on,.mkv.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B}
 .mkl.off,.mkv.off{visibility:hidden;pointer-events:none}
 .mkt{font-size:12.5px;white-space:nowrap}
+.mkl.sk,.mkv.sk{border-color:#C9A227;box-shadow:0 0 0 3px #F3E3A6}
+.mkl.sk.on,.mkv.sk.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B;box-shadow:0 0 0 3px #F6C9C3}
+.mkl.dim,.mkv.dim{opacity:.28;pointer-events:none;border-style:dashed}
+.skl{color:#9A7B12;text-decoration:underline;text-decoration-color:#C9A227;text-decoration-thickness:5px;text-underline-offset:14px}
+.skhint{text-align:center;font-size:14px;color:#6b5a1a;margin-top:8px;font-weight:700}
+#diagMarkNext.wait{opacity:.45}
 .rr-missed{direction:rtl; font-family:'David Libre',serif; font-size:19px; line-height:1.9;}
 .rr-sign{display:flex; gap:30px; margin-top:22px; font-size:12.5px; color:var(--grey);}
 .rr-sign span{flex:1; border-top:1px solid #8A8578; padding-top:4px;}
@@ -528,6 +534,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 <section class="screen" id="scr-diag">
   <h2 class="step" id="diagLvlTitle">Level A</h2>
   <div class="diagbig" id="diagItem"></div>
+  <div class="skhint" id="diagSkHint" style="display:none">Listen for the gold part only. Other slips on this level don't count.</div>
   <div class="diagmeta"><span id="diagLabel"></span><span id="diagProg"></span></div>
   <div class="diagbtns" id="diagBtns">
     <button class="btn-wrong" id="diagWrong">✗ Incorrect (X)</button>
@@ -540,9 +547,10 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
     <button class="btn-wrong nsbig" id="diagNSnext" style="opacity:.45">Next →</button>
   </div>
   <div id="diagMark" style="display:none">
-    <div class="notice">Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.</div>
+    <div class="notice" id="diagMarkNote">Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.</div>
     <div class="mkrow" id="diagMarkRow"></div>
     <div class="diagbtns"><button class="btn-correct" id="diagMarkNext" style="width:100%">Next →</button></div>
+    <button class="btn-ghost" id="diagSkillOk" style="display:none">← Back: the gold part was read right</button>
   </div>
   <button class="btn-ghost" id="diagBack">← Back to levels (discard this level)</button>
 </section>
@@ -601,6 +609,13 @@ document.querySelectorAll("img[data-logo]").forEach(i=>{ i.src = LOGO; });
    CONFIG — paste your Google Apps Script Web App URL between quotes
    ================================================================ */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwt98ldDRwaD6YKAe8nGwINV-2fIiQKftMNtDPVacYl9wLG_yW6AVbcZe1762GGW5of/exec";
+/* Preview copies (kriaheval2026-....vercel.app) never write to the Sheet: saving is skipped so samples can be tried safely. */
+const IS_PREVIEW = /^kriaheval2026-/.test(location.hostname);
+if(IS_PREVIEW){
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (u, o) => (o && String(o.method).toUpperCase() === "POST") ? Promise.resolve(new Response("{\"ok\":true}", {status:200})) : realFetch(u, o);
+  document.addEventListener("DOMContentLoaded", ()=>{ const b = document.createElement("div"); b.textContent = "PREVIEW ONLY · nothing you enter here is saved"; b.style.cssText = "position:sticky;top:0;z-index:999;background:#C9A227;color:#1E2430;font-weight:800;text-align:center;padding:6px;font-size:13px"; document.body.prepend(b); });
+}
 
 /* ============ EXAM DATA (injected at build time) ============ */
 const BANKS = {
@@ -1549,6 +1564,24 @@ function hebClusters(str){
   out.forEach(c=>{ if(c.base){ c.letter = c.letter || c.base.normalize("NFD").charAt(0); if(c.letter === "\u05D5" && c.dag && !c.vow) c.vow = "Shuruk"; } });
   return out;
 }
+/* Which part of each word a level tests. Only that part can be marked wrong, and only it counts.
+   Sample: Level K (Articulated Vav) = a vav that carries its own vowel right after a letter that already has one. */
+const SKILL_LEVELS = ["K"];
+function skillIdx(lvl, cl){
+  if(!SKILL_LEVELS.includes(lvl)) return null;
+  const out = [];
+  if(lvl === "K"){
+    for(let i = 1; i < cl.length; i++){
+      const c = cl[i], p = cl[i-1];
+      if(c.letter === "\u05D5" && c.vow && c.vow !== "Shuruk" && p.vow){ out.push(i); break; }
+    }
+  }
+  return out.length ? out : null;
+}
+function skillWordHTML(word, idx){
+  const cl = hebClusters(word);
+  return cl.map((c,i)=>{ const t = esc((c.base ? c.lt : "") + c.vt); return idx.includes(i) ? `<span class="skl">${t}</span>` : t; }).join("");
+}
 function parseDiagDetail(str){
   const out = {};
   String(str||"").split("|").forEach(seg=>{
@@ -1703,7 +1736,9 @@ function renderDiagItem(){
   DG.ns = DG.cur.id === "1";
   $("diagBtns").style.display = DG.ns ? "none" : ""; $("diagNS").style.display = DG.ns ? "block" : "none";
   if(DG.ns){ DG.nsSel = new Set(); document.querySelectorAll("#diagNS .nsb").forEach(b=>b.classList.remove("on")); $("diagNSnext").style.opacity = ".45"; }
-  $("diagItem").innerHTML = kqFix(DG.ns ? pdot(DG.cur.items[DG.idx]) : DG.cur.items[DG.idx]);
+  const skW = DG.ns ? null : skillIdx(DG.cur.id, hebClusters(DG.cur.items[DG.idx]));
+  $("diagItem").innerHTML = skW ? skillWordHTML(DG.cur.items[DG.idx], skW) : kqFix(DG.ns ? pdot(DG.cur.items[DG.idx]) : DG.cur.items[DG.idx]);
+  $("diagSkHint").style.display = skW ? "block" : "none";
   $("diagLabel").textContent = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
   $("diagProg").textContent = (DG.idx+1) + " / " + DG.cur.items.length;
 }
@@ -1720,15 +1755,23 @@ function diagAdvance(ok, toks){
 function startMarking(){
   const cl = hebClusters(DG.cur.items[DG.idx]);
   DG.cl = cl; DG.sel = new Set(); DG.marking = true;
+  DG.sk = skillIdx(DG.cur.id, cl);
   $("diagBtns").style.display = "none"; $("diagMark").style.display = "block";
+  $("diagMarkNote").innerHTML = DG.sk
+    ? "Tap what the child got wrong <b>in the gold part</b>. That is the skill for this level, and it is the only part that counts."
+    : "Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.";
+  $("diagSkillOk").style.display = DG.sk ? "block" : "none";
+  $("diagMarkNext").classList.toggle("wait", !!DG.sk);
   $("diagMarkRow").innerHTML = cl.map((c,i)=>{
     const hasL = !!c.base, hasV = !!c.vow;
     const lt = c.base ? c.lt : "";
     const vt = c.vt ? "\u25CC" + c.vt : "";
-    return `<div class="mkc"><button class="mkl${hasL?"":" off"}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
+    const x = DG.sk ? (DG.sk.includes(i) ? " sk" : " dim") : "";
+    return `<div class="mkc"><button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${x}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
   }).join("");
 }
 function finishMarking(){
+  if(DG.sk && !DG.sel.size) return;
   const toks = [];
   DG.sel.forEach(k=>{
     const [i,t] = k.split(":"); const c = DG.cl[+i];
@@ -1749,7 +1792,9 @@ $("diagMarkRow").addEventListener("click", e=>{
   const b = e.target.closest("button"); if(!b || b.classList.contains("off")) return;
   const k = b.dataset.i + ":" + b.dataset.t;
   if(DG.sel.has(k)){ DG.sel.delete(k); b.classList.remove("on"); } else { DG.sel.add(k); b.classList.add("on"); }
+  if(DG.sk) $("diagMarkNext").classList.toggle("wait", !DG.sel.size);
 });
+$("diagSkillOk").addEventListener("click", renderDiagItem);
 $("diagMarkNext").addEventListener("click", finishMarking);
 $("diagRight").addEventListener("click", ()=>diagMark(true));
 $("diagWrong").addEventListener("click", ()=>diagMark(false));
