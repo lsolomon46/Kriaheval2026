@@ -1566,16 +1566,29 @@ function hebClusters(str){
 }
 /* Which part of each word a level tests. Only that part can be marked wrong, and only it counts.
    Sample: Level K (Articulated Vav) = a vav that carries its own vowel right after a letter that already has one. */
-const SKILL_LEVELS = ["K"];
+const SKILL_LEVELS = ["D","E","F","G","H","I","J","K","L"];
+const SKILL_LETTERS_ONLY = ["E"];
+const SIMILAR = "\u05D1\u05DB\u05D3\u05E8\u05D4\u05D7\u05EA\u05D5\u05D6\u05DF\u05D8\u05DE\u05E1\u05DD\u05E2\u05E6\u05D2\u05E0\u05E9"; /* ב כ ד ר ה ח ת ו ז ן ט מ ס ם ע צ ג נ ש */
 function skillIdx(lvl, cl){
   if(!SKILL_LEVELS.includes(lvl)) return null;
-  const out = [];
-  if(lvl === "K"){
-    for(let i = 1; i < cl.length; i++){
-      const c = cl[i], p = cl[i-1];
-      if(c.letter === "\u05D5" && c.vow && c.vow !== "Shuruk" && p.vow){ out.push(i); break; }
-    }
+  const out = [], n = cl.length, L = i => cl[i] && cl[i].letter, V = "\u05D5", Y = "\u05D9", SH = "\u05E9";
+  const add = i => { if(i >= 0 && i < n && cl[i].base && !out.includes(i)) out.push(i); };
+  if(lvl === "D"){ /* the cholam-vav or shuruk */
+    for(let i = 0; i < n; i++){ const c = cl[i];
+      if(L(i) === V && (c.vow === "Shuruk" || (c.vow === "Cholam" && i > 0 && !cl[i-1].vow))){ add(i); break; } }
   }
+  if(lvl === "E"){ for(let i = 0; i < n; i++) add(i); } /* letters level: every letter counts, vowel slips don't */
+  if(lvl === "F"){ add(n - 1); }
+  if(lvl === "G"){ add(n - 2); add(n - 1); }
+  if(lvl === "H"){ add(n - 1); }
+  if(lvl === "I"){ for(let i = n - 1; i > 0; i--) if(L(i) === Y){ add(i - 1); add(i); if(L(i+1) === V && !cl[i+1].vow) add(i + 1); break; } }
+  if(lvl === "J"){ for(let i = 0; i < n; i++) if(L(i) === SH){ if(i > 0 && cl[i].vow !== "Cholam") add(i - 1); add(i); break; } }
+  if(lvl === "K"){
+    for(let i = 1; i < n; i++){ const c = cl[i], p = cl[i-1];
+      if(L(i) === V && c.vow && c.vow !== "Shuruk" && p.vow){ add(i); break; } }
+  }
+  if(lvl === "L"){ for(let i = 0; i < n; i++) if(cl[i].vt.includes("\u05B0")) add(i); }
+  out.sort((x,y)=>x-y);
   return out.length ? out : null;
 }
 function skillWordHTML(word, idx){
@@ -1767,7 +1780,8 @@ function startMarking(){
     const lt = c.base ? c.lt : "";
     const vt = c.vt ? "\u25CC" + c.vt : "";
     const x = DG.sk ? (DG.sk.includes(i) ? " sk" : " dim") : "";
-    return `<div class="mkc"><button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${x}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
+    const xv = DG.sk && SKILL_LETTERS_ONLY.includes(DG.cur.id) ? " dim" : x;
+    return `<div class="mkc"><button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${xv}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
   }).join("");
 }
 function finishMarking(){
