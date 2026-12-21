@@ -2165,6 +2165,13 @@ function readingReportHTML(rec){
 /* ============ FALL LOCK + GRADES 3-5 WINTER PLAN ============ */
 /* Fall is closed: teachers cannot start or change Fall tests (they can still view Fall results). Admin can still open Fall to fix a mistake. */
 const FALL_LOCKED = true;
+/* Exception (Dec 21, 2026): Fall is reopened for middle school boys (grades 6-8), who have not finished. To close it again, set this to false. */
+const FALL_OPEN_MS_BOYS = true;
+/* Boys' classes are labeled "6B ...", "7/8B ..." or "6/7 Mechina ..." on the Roster; girls' classes are "6G ...", "7/8G ...". */
+function fallReopened(name){
+  const st = (scopeRoster || []).find(s => s.name === name);
+  return FALL_OPEN_MS_BOYS && !!st && ["6","7","8"].includes(String(st.grade)) && /^[678](\/[678])?(B\b| Mechina\b)/.test(st.section || "");
+}
 /* Winter groups for grades 3-5, worked out from each student's Fall Passages A and B (decided Dec 19, 2026).
    Accuracy = words read correctly out of all words read in both stories. Speed = average words correct per minute of the two passages. */
 const W35 = {
@@ -2380,9 +2387,10 @@ function w35Gate(){
   else if(!st.lvLeft.length && !admin){ db.disabled = true; db.textContent = "Winter decoding done ✓"; }
   else db.textContent = "Begin Winter Decoding: " + lvTxt;
 }
-/* Fall is locked for teachers in every grade. */
+/* Fall is locked for teachers in every grade, except where fallReopened() says otherwise. */
 function fallGate(){
   if(!FALL_LOCKED || $("windowSel").value !== "Fall" || !$("studentSel").value) return;
+  if(fallReopened($("studentSel").value)) return;
   const note = $("g2Note");
   note.style.display = "block"; note.className = "notice savedBanner";
   if(currentRole === "admin"){ note.innerHTML = "<b>Fall is closed and locked for teachers.</b> As admin you can still open a Fall test to fix a mistake."; return; }
