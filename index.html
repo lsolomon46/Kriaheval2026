@@ -219,6 +219,12 @@ table.rr-table td.c{text-align:center;}
 .mkl.sk,.mkv.sk{border-color:#C9A227;box-shadow:0 0 0 3px #F3E3A6}
 .mkl.sk.on,.mkv.sk.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B;box-shadow:0 0 0 3px #F6C9C3}
 .mkl.dim,.mkv.dim{opacity:.28;pointer-events:none;border-style:dashed}
+.mkl.oth.on,.mkv.oth.on{border-color:#2F6FB3;background:#E8F0FA;color:#2F6FB3;box-shadow:none}
+.mkc .sktag{font:800 10.5px 'Nunito Sans',sans-serif;color:#9A7B12;letter-spacing:.06em;text-transform:uppercase;height:13px}
+.verdict{border-radius:10px;padding:10px 14px;font-weight:700;font-size:14.5px;margin:4px 0 10px}
+.verdict.miss{background:#FBEAE8;color:#A8322A;border:1.5px solid #E7B3AD}
+.verdict.ok{background:#E8F0FA;color:#2F5F96;border:1.5px solid #B8CCE6}
+.verdict.none{background:#fff;color:#777;border:1.5px dashed #ccc;font-weight:600}
 .skl{color:#9A7B12;text-decoration:underline;text-decoration-color:#C9A227;text-decoration-thickness:5px;text-underline-offset:14px}
 .skhint{text-align:center;font-size:14px;color:#6b5a1a;margin-top:8px;font-weight:700}
 #diagMarkNext.wait{opacity:.45}
@@ -549,8 +555,9 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <div id="diagMark" style="display:none">
     <div class="notice" id="diagMarkNote">Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.</div>
     <div class="mkrow" id="diagMarkRow"></div>
+    <div class="verdict none" id="diagVerdict" style="display:none"></div>
     <div class="diagbtns"><button class="btn-correct" id="diagMarkNext" style="width:100%">Next →</button></div>
-    <button class="btn-ghost" id="diagSkillOk" style="display:none">← Back: the gold part was read right</button>
+    <button class="btn-ghost" id="diagSkillOk" style="display:none">← Back to the word</button>
   </div>
   <button class="btn-ghost" id="diagBack">← Back to levels (discard this level)</button>
 </section>
@@ -1517,7 +1524,7 @@ function renderLevels(){
     let score = "<span class='lscore' style='color:var(--grey)'>Not assessed</span>";
     if(r){
       const pct = Math.round(r.correct/r.total*100);
-      score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>`;
+      score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>` + (r.other && r.other.length ? `<div style="font-size:12px;color:#2F5F96;margin-top:3px">${r.other.length} other slip${r.other.length>1?"s":""} noted (not counted): <span style="font-family:'David Libre',serif;font-size:15px">${r.other.join(" ")}</span></div>` : "");
     }
     const lock = ((isG2 && S.window === "Fall") || p35) && r && r.prior && currentRole !== "admin";
     return `<div class="lvlcard${lock ? " locked" : ""}" ${lock ? "" : `data-lvl="${l.id}"`}><div class="lid">${lvlName(l.id)}</div><div class="ldesc">${l.desc}</div>${score}${lock ? `<div class="llock">Saved and locked</div>` : ""}</div>`;
@@ -1531,7 +1538,7 @@ $("lvlGrid").addEventListener("click", e=>{
   const c = e.target.closest(".lvlcard"); if(!c) return;
   if(c.id === "showA"){ showLevelA = true; renderLevels(); return; }
   if(!c.dataset.lvl) return;
-  DG.cur = (S.retest ? RETEST_LEVELS : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = [];
+  DG.cur = (S.retest ? RETEST_LEVELS : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = []; DG.other = {};
   $("diagLvlTitle").textContent = lvlName(DG.cur.id) + " · " + DG.cur.desc;
   renderDiagItem(); show("scr-diag");
 });
@@ -1761,7 +1768,9 @@ function diagAdvance(ok, toks){
   if(DG.idx >= DG.cur.items.length){
     const missed = DG.cur.items.filter((_,i)=>!DG.answers[i]);
     const errs = {}; DG.cur.items.forEach((it,i)=>{ if(!DG.answers[i] && DG.toks[i].length) errs[it] = DG.toks[i]; });
-    DG.done[DG.cur.id] = { correct: DG.answers.filter(Boolean).length, total: DG.cur.items.length, missed, errs };
+    const other = DG.cur.items.filter(it => DG.other && DG.other[it]);
+    DG.done[DG.cur.id] = { correct: DG.answers.filter(Boolean).length, total: DG.cur.items.length, missed, errs, other };
+    DG.other = {};
     renderLevels(); show("scr-levels");
   } else renderDiagItem();
 }
@@ -1771,18 +1780,29 @@ function startMarking(){
   DG.sk = skillIdx(DG.cur.id, cl);
   $("diagBtns").style.display = "none"; $("diagMark").style.display = "block";
   $("diagMarkNote").innerHTML = DG.sk
-    ? "Tap what the child got wrong <b>in the gold part</b>. That is the skill for this level, and it is the only part that counts."
+    ? "Tap every letter or vowel the child got wrong. <b>Gold = this level's skill.</b> A mistake in the gold part counts as a miss; a mistake anywhere else is saved as a note and does not count."
     : "Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.";
+  diagVerdict();
   $("diagSkillOk").style.display = DG.sk ? "block" : "none";
   $("diagMarkNext").classList.toggle("wait", !!DG.sk);
   $("diagMarkRow").innerHTML = cl.map((c,i)=>{
     const hasL = !!c.base, hasV = !!c.vow;
     const lt = c.base ? c.lt : "";
     const vt = c.vt ? "\u25CC" + c.vt : "";
-    const x = DG.sk ? (DG.sk.includes(i) ? " sk" : " dim") : "";
-    const xv = DG.sk && SKILL_LETTERS_ONLY.includes(DG.cur.id) ? " dim" : x;
-    return `<div class="mkc"><button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${xv}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
+    const x = DG.sk ? (DG.sk.includes(i) ? " sk" : " oth") : "";
+    const xv = DG.sk && SKILL_LETTERS_ONLY.includes(DG.cur.id) ? " oth" : x;
+    return `<div class="mkc">${DG.sk ? `<span class="sktag">${DG.sk.includes(i) ? "skill" : ""}</span>` : ""}<button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${xv}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
   }).join("");
+}
+/* Is a tapped part on the level's skill? (Level E: only letters are the skill.) */
+function selOnSkill(k){ const [i,t] = k.split(":"); return DG.sk && DG.sk.includes(+i) && !(t === "V" && SKILL_LETTERS_ONLY.includes(DG.cur.id)); }
+function diagVerdict(){
+  const v = $("diagVerdict"); if(!DG.sk){ v.style.display = "none"; return; }
+  v.style.display = "block";
+  const on = [...DG.sel].some(selOnSkill), off = [...DG.sel].some(k=>!selOnSkill(k));
+  if(!DG.sel.size){ v.className = "verdict none"; v.textContent = "Tap what was wrong to continue."; }
+  else if(on){ v.className = "verdict miss"; v.textContent = "✗ Mistake on the skill: counts as a miss for " + lvlName(DG.cur.id) + "." + (off ? " The other slip is saved as a note." : ""); }
+  else { v.className = "verdict ok"; v.textContent = "✓ Skill read correctly: counts as right for " + lvlName(DG.cur.id) + ". The other slip is saved as a note, so you'll still see it."; }
 }
 function finishMarking(){
   if(DG.sk && !DG.sel.size) return;
@@ -1792,6 +1812,7 @@ function finishMarking(){
     const tok = t === "L" ? "L" + c.letter : "V" + c.vow;
     if(!toks.includes(tok)) toks.push(tok);
   });
+  if(DG.sk && ![...DG.sel].some(selOnSkill)){ DG.other = DG.other || {}; DG.other[DG.cur.items[DG.idx]] = toks; diagAdvance(true, []); return; }
   diagAdvance(false, toks);
 }
 function diagMark(ok){ if(ok) diagAdvance(true, []); else if(DG.ns) return; else startMarking(); }
@@ -1806,7 +1827,7 @@ $("diagMarkRow").addEventListener("click", e=>{
   const b = e.target.closest("button"); if(!b || b.classList.contains("off")) return;
   const k = b.dataset.i + ":" + b.dataset.t;
   if(DG.sel.has(k)){ DG.sel.delete(k); b.classList.remove("on"); } else { DG.sel.add(k); b.classList.add("on"); }
-  if(DG.sk) $("diagMarkNext").classList.toggle("wait", !DG.sel.size);
+  if(DG.sk){ $("diagMarkNext").classList.toggle("wait", !DG.sel.size); diagVerdict(); }
 });
 $("diagSkillOk").addEventListener("click", renderDiagItem);
 $("diagMarkNext").addEventListener("click", finishMarking);
