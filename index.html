@@ -1576,7 +1576,7 @@ function hebClusters(str){
 const SKILL_LEVELS = ["D","E","F","G","H","I","J","K","L"];
 const SKILL_LETTERS_ONLY = ["E"];
 const SIMILAR = "\u05D1\u05DB\u05D3\u05E8\u05D4\u05D7\u05EA\u05D5\u05D6\u05DF\u05D8\u05DE\u05E1\u05DD\u05E2\u05E6\u05D2\u05E0\u05E9"; /* ב כ ד ר ה ח ת ו ז ן ט מ ס ם ע צ ג נ ש */
-function skillIdx(lvl, cl){
+function skillIdx(lvl, cl, label){
   if(!SKILL_LEVELS.includes(lvl)) return null;
   const out = [], n = cl.length, L = i => cl[i] && cl[i].letter, V = "\u05D5", Y = "\u05D9", SH = "\u05E9";
   const add = i => { if(i >= 0 && i < n && cl[i].base && !out.includes(i)) out.push(i); };
@@ -1594,7 +1594,14 @@ function skillIdx(lvl, cl){
     for(let i = 1; i < n; i++){ const c = cl[i], p = cl[i-1];
       if(L(i) === V && c.vow && c.vow !== "Shuruk" && p.vow){ add(i); break; } }
   }
-  if(lvl === "L"){ for(let i = 0; i < n; i++) if(cl[i].vt.includes("\u05B0")) add(i); }
+  if(lvl === "L"){ /* only the sheva the word is testing (nah or nach, from the word's label); if unclear, every sheva */
+    const shv = []; for(let i = 0; i < n; i++) if(cl[i].vt.includes("\u05B0")) shv.push(i);
+    const want = /nah/i.test(label || "") ? "nah" : /nach/i.test(label || "") ? "nach" : "";
+    const LONG = ["Kamatz","Tzeirei","Cholam","Shuruk"];
+    const kind = i => (i === 0 || cl[i].dag || (i > 0 && cl[i-1].vt.includes("\u05B0"))) ? "nah" : (i === n - 1) ? "nach" : (i > 0 && LONG.includes(cl[i-1].vow) && !cl[i-1].vt.includes("\u05B8\u05BC")) ? "nah" : "nach";
+    const pick = want ? shv.filter(i => kind(i) === want) : [];
+    (pick.length ? pick : shv).forEach(add);
+  }
   out.sort((x,y)=>x-y);
   return out.length ? out : null;
 }
@@ -1756,7 +1763,7 @@ function renderDiagItem(){
   DG.ns = DG.cur.id === "1";
   $("diagBtns").style.display = DG.ns ? "none" : ""; $("diagNS").style.display = DG.ns ? "block" : "none";
   if(DG.ns){ DG.nsSel = new Set(); document.querySelectorAll("#diagNS .nsb").forEach(b=>b.classList.remove("on")); $("diagNSnext").style.opacity = ".45"; }
-  const skW = DG.ns ? null : skillIdx(DG.cur.id, hebClusters(DG.cur.items[DG.idx]));
+  const skW = DG.ns ? null : skillIdx(DG.cur.id, hebClusters(DG.cur.items[DG.idx]), DG.cur.labels && DG.cur.labels[DG.idx]);
   $("diagItem").innerHTML = skW ? skillWordHTML(DG.cur.items[DG.idx], skW) : kqFix(DG.ns ? pdot(DG.cur.items[DG.idx]) : DG.cur.items[DG.idx]);
   $("diagSkHint").style.display = skW ? "block" : "none";
   $("diagLabel").textContent = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
@@ -1777,7 +1784,7 @@ function diagAdvance(ok, toks){
 function startMarking(){
   const cl = hebClusters(DG.cur.items[DG.idx]);
   DG.cl = cl; DG.sel = new Set(); DG.marking = true;
-  DG.sk = skillIdx(DG.cur.id, cl);
+  DG.sk = skillIdx(DG.cur.id, cl, DG.cur.labels && DG.cur.labels[DG.idx]);
   $("diagBtns").style.display = "none"; $("diagMark").style.display = "block";
   $("diagMarkNote").innerHTML = DG.sk
     ? "Tap every letter or vowel the child got wrong. <b>Gold = this level's skill.</b> A mistake in the gold part counts as a miss; a mistake anywhere else is saved as a note and does not count."
