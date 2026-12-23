@@ -2167,10 +2167,14 @@ function readingReportHTML(rec){
 const FALL_LOCKED = true;
 /* Exception (Dec 21, 2026): Fall is reopened for middle school boys (grades 6-8), who have not finished. To close it again, set this to false. */
 const FALL_OPEN_MS_BOYS = true;
+/* Exception (Dec 23, 2026): Fall is also open for first grade, which is still testing. To close it, set this to false. */
+const FALL_OPEN_GR1 = true;
 /* Boys' classes are labeled "6B ...", "7/8B ..." or "6/7 Mechina ..." on the Roster; girls' classes are "6G ...", "7/8G ...". */
 function fallReopened(name){
   const st = (scopeRoster || []).find(s => s.name === name);
-  return FALL_OPEN_MS_BOYS && !!st && ["6","7","8"].includes(String(st.grade)) && /^[678](\/[678])?(B\b| Mechina\b)/.test(st.section || "");
+  if(!st) return false;
+  if(FALL_OPEN_GR1 && String(st.grade) === "1") return true;
+  return FALL_OPEN_MS_BOYS && ["6","7","8"].includes(String(st.grade)) && /^[678](\/[678])?(B\b| Mechina\b)/.test(st.section || "");
 }
 /* Winter groups for grades 3-5, worked out from each student's Fall Passages A and B (decided Dec 19, 2026).
    Accuracy = words read correctly out of all words read in both stories. Speed = average words correct per minute of the two passages. */
