@@ -1445,11 +1445,11 @@ const isDecodingOnly = g => ["P1","1","2"].includes(String(g));
 const gradeTxt = g => String(g) === "P1" ? "Pre-1st" : "Grade " + g;
 
 /* ============ PRE-1ST (P1): WINTER ONLY, LEVEL A ONLY ============ */
-/* Mrs. Bakaleynik, Dec 24, 2026: "just use Level A ... It is just letter sound recognition." Whether the 9 vowels at the end of Level A are included is still being decided.
-   P1_VOWELS: false = the 32 letters only; true = all of Level A (32 letters + 9 vowels). Change it only before testing starts, so every student gets the same list.
-   P1_OPEN:   false = teachers see their class but cannot start yet (admin can look); true = open to teachers in Winter. */
+/* Mrs. Bakaleynik and Levi, Dec 24, 2026: Level A letter sounds only, none of the 9 vowels (Pre-1st has only learned the letters and their sounds).
+   P1_VOWELS: false = the 32 letters only; true = all of Level A (32 letters + 9 vowels). Do not change it once testing has started.
+   P1_OPEN:   true = open to teachers in Winter; false = teachers see their class but cannot start. */
 const P1_VOWELS = false;
-const P1_OPEN = false;
+const P1_OPEN = true;
 const P1_LETTER_COUNT = 32;
 const P1_LEVEL_A = (() => {
   const A = LEVELS.find(l => l.id === "A"), keep = i => P1_VOWELS || A.labels[i] === "Letter";
