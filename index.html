@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Kriah Exam (Decoding and Fluency) · Grades 1-8 · Emek Hebrew Academy</title>
+<title>Kriah Exam (Decoding and Fluency) · Pre-1st to Grade 8 · Emek Hebrew Academy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=David+Libre:wght@400;500;700&family=Nunito+Sans:wght@400;600;700;800&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -309,7 +309,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 </style>
 </head>
 <body class="on-signin">
-<header class="app"><img class="logo" alt="Emek Hebrew Academy" data-logo><div class="titles"><h1>Kriah Exam</h1><span class="band">Decoding and Fluency · Grades 1–8</span></div><span class="who" id="whoami"></span></header>
+<header class="app"><img class="logo" alt="Emek Hebrew Academy" data-logo><div class="titles"><h1>Kriah Exam</h1><span class="band">Decoding and Fluency · Pre-1st to Grade 8</span></div><span class="who" id="whoami"></span></header>
 
 <!-- ============ SIGN IN ============ -->
 <section class="screen active" id="scr-signin">
@@ -359,7 +359,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <label>Student</label>
   <select id="studentSel"><option value="">Select student…</option></select>
   <label>Grade <span style="font-weight:400;color:var(--grey)">(from the roster)</span></label>
-  <select id="gradeSel" disabled><option value="">Select a student first</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+  <select id="gradeSel" disabled><option value="">Select a student first</option><option value="P1">Pre-1st</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
   <div class="notice" id="savedParts" style="display:none"></div>
   <div class="notice" id="g2Note" style="display:none"></div>
   <button class="btn-ghost" id="addToggle">+ Add a student not on the list</button>
@@ -367,7 +367,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
     <label>New student name</label>
     <input type="text" id="newName" placeholder="First Last">
     <label>Grade</label>
-    <select id="newGrade"><option value="">Select grade…</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+    <select id="newGrade"><option value="">Select grade…</option><option value="P1">Pre-1st</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
     <button class="btn-ghost" id="addBtn">Save to roster</button>
     <span id="addMsg" style="font-size:13px;color:var(--grey)"></span>
   </div>
@@ -462,7 +462,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <div class="anlfilters">
     <select id="anlWin"><option value="">All windows</option><option>Fall</option><option>Winter</option><option>Spring</option></select>
     <select id="anlSec"><option value="">All sections</option></select>
-    <select id="anlGrade"><option value="">All grades</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+    <select id="anlGrade"><option value="">All grades</option><option value="P1">Pre-1st</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
   </div>
   <div class="scorecards" id="anlCards"></div>
   <h2 class="step" id="anlBandsHead" style="display:none">Benchmark bands</h2>
@@ -501,7 +501,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 <!-- ============ DIAGNOSTIC: LEVEL PICKER ============ -->
 <section class="screen" id="scr-levels">
   <h2 class="step" id="levelsTitle"><span id="levelsTitleText">Decoding Diagnostic · choose a level</span> <span class="hint" id="diagWho"></span></h2>
-  <div class="notice">Untimed. Show each item; tap Correct or Incorrect (keyboard: C / X). Assess only the levels you need; then Finish and Save.</div>
+  <div class="notice" id="levelsHelp">Untimed. Show each item; tap Correct or Incorrect (keyboard: C / X). Assess only the levels you need; then Finish and Save.</div>
   <div class="lvlgrid" id="lvlGrid"></div>
   <div id="g1Panel" style="display:none"></div>
 
@@ -866,7 +866,7 @@ function classDecodingSheetLevels(rows, w){
   return lv.map(a=>{
     const L = ALL_LEVELS.find(x=>x.id===a.id);
     let words = Object.entries(a.words).sort((x,y)=>y[1]-x[1]).map(([t])=>t);
-    if(L) L.items.forEach(it=>{ if(words.length<8 && !words.includes(it)) words.push(it); });
+    if(L && !(a.id === "A" && rows.some(s=>String(s.grade) === "P1") && !P1_VOWELS)) L.items.forEach(it=>{ if(words.length<8 && !words.includes(it)) words.push(it); });
     return { id:a.id, desc:a.desc + " (" + Math.round(a.correct/a.total*100) + "% class accuracy)", missed:words.slice(0,8) };
   });
 }
@@ -1100,7 +1100,7 @@ function checkReady(){
 $("beginBtn").addEventListener("click", ()=>{
   S.name = $("studentSel").value;
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
-  $("whoami").textContent = S.name + " · Gr " + S.grade + " · " + S.window;
+  $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
   BANK = +S.grade <= 5 ? BANKS["35"] : BANKS["68"];
   document.querySelector("#scr-p1 .tstate b").textContent = "Part 1 · " + BANK.p1label;
   S.plan35 = (is35(S.grade) && S.window === "Winter") ? plan35(S.name, S.grade) : null;
@@ -1441,7 +1441,41 @@ const G1_LEVELS = [{"id": "1", "desc": "Letters and vowels", "items": ["ל", "ז
 const ALL_LEVELS = LEVELS.concat(G1_LEVELS);
 function lvlName(id){ return /^\d$/.test(id) ? "Part " + id : "Level " + id; }
 function dispLv(str){ return String(str).replace(/^(\d) /, "Part $1 "); }
-const isDecodingOnly = g => String(g) === "1" || String(g) === "2";
+const isDecodingOnly = g => ["P1","1","2"].includes(String(g));
+const gradeTxt = g => String(g) === "P1" ? "Pre-1st" : "Grade " + g;
+
+/* ============ PRE-1ST (P1): WINTER ONLY, LEVEL A ONLY ============ */
+/* Mrs. Bakaleynik, Dec 24, 2026: "just use Level A ... It is just letter sound recognition." Whether the 9 vowels at the end of Level A are included is still being decided.
+   P1_VOWELS: false = the 32 letters only; true = all of Level A (32 letters + 9 vowels). Change it only before testing starts, so every student gets the same list.
+   P1_OPEN:   false = teachers see their class but cannot start yet (admin can look); true = open to teachers in Winter. */
+const P1_VOWELS = false;
+const P1_OPEN = false;
+const P1_LETTER_COUNT = 32;
+const P1_LEVEL_A = (() => {
+  const A = LEVELS.find(l => l.id === "A"), keep = i => P1_VOWELS || A.labels[i] === "Letter";
+  return { id:"A", desc:P1_VOWELS ? "Letter Sounds and Vowels" : "Letter Sounds", items:A.items.filter((_, i) => keep(i)), labels:A.labels.filter((_, i) => keep(i)) };
+})();
+/* A saved Level A out of 32 is the letters-only version */
+function levelDesc(L, total){ return !L ? "" : L.id === "A" && total === P1_LETTER_COUNT ? "Letter Sounds" : L.desc; }
+function p1Gate(){
+  const nm = $("studentSel").value, w = $("windowSel").value, note = $("g2Note"), btn = $("beginDiagBtn");
+  if($("gradeSel").value !== "P1") return;
+  btn.textContent = "Begin Pre-1st Kriah Assessment (untimed)";
+  if(!nm || !w) return;
+  const say = html => { note.style.display = "block"; note.className = "notice"; note.innerHTML = html; };
+  if(w !== "Winter"){
+    say("<b>Pre-1st is tested in Winter only.</b> Please choose the Winter window.");
+    btn.textContent = "Pre-1st: Winter only"; btn.disabled = true; return;
+  }
+  const saved = (diagMap[nm + "|Winter"] || []).find(x => String(x).startsWith("A "));
+  if(!P1_OPEN && currentRole !== "admin"){
+    say("<b>Not open yet.</b> The Pre-1st Winter assessment is still being set up. Your class list is ready.");
+    btn.textContent = "Pre-1st assessment opens soon"; btn.disabled = true; return;
+  }
+  say("<b>Pre-1st Winter:</b> Level A, " + P1_LEVEL_A.items.length + (P1_VOWELS ? " letters and vowels" : " letters") + ". No timer." +
+      (saved ? "<br><b>Already saved:</b> " + esc(saved.slice(2)) + ". Testing again replaces that score." : "") +
+      (!P1_OPEN ? "<br>Not open to teachers yet. You can look as admin, but don't press Finish and Save on a real student." : ""));
+}
 
 const DG = { done:{}, cur:null, idx:0, answers:[] };
 
@@ -1451,9 +1485,10 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   S.plan35 = (is35($("gradeSel").value) && $("windowSel").value === "Winter") ? plan35($("studentSel").value, $("gradeSel").value) : null;
   S.name = $("studentSel").value;
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
-  $("whoami").textContent = S.name + " · Gr " + S.grade + " · " + S.window;
-  $("diagWho").textContent = S.name + " · Grade " + S.grade + " · " + S.window;
-  $("levelsTitleText").textContent = S.grade === "1" ? "First Grade Assessment · choose a part" : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
+  $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
+  $("diagWho").textContent = S.name + " · " + gradeTxt(S.grade) + " · " + S.window;
+  $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? "First Grade Assessment · choose a part" : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
+  if(S.grade === "P1") $("levelsHelp").textContent = "Untimed. Tap Level A and show each item. Tap Correct or Incorrect (keyboard: C / X). Then Finish and Save.";
   DG.done = {}; loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
   refreshPriorLevels();
 });
@@ -1479,8 +1514,8 @@ async function refreshPriorLevels(){
 let showLevelA = false;
 function renderLevels(){
   if(S.retest){ renderRetestLevels(); return; }
-  if(S.grade === "1"){
-    $("lvlGrid").innerHTML = G1_LEVELS.map(l=>{
+  if(S.grade === "1" || S.grade === "P1"){
+    $("lvlGrid").innerHTML = (S.grade === "P1" ? [P1_LEVEL_A] : G1_LEVELS).map(l=>{
       const r = DG.done[l.id];
       let score = "<span class='lscore' style='color:var(--grey)'>Not assessed</span>";
       if(r){ const pct = Math.round(r.correct/r.total*100); score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>`; }
@@ -1516,7 +1551,7 @@ $("lvlGrid").addEventListener("click", e=>{
   const c = e.target.closest(".lvlcard"); if(!c) return;
   if(c.id === "showA"){ showLevelA = true; renderLevels(); return; }
   if(!c.dataset.lvl) return;
-  DG.cur = (S.retest ? RETEST_LEVELS : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = [];
+  DG.cur = (S.retest ? RETEST_LEVELS : S.grade === "P1" ? [P1_LEVEL_A] : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = [];
   $("diagLvlTitle").textContent = lvlName(DG.cur.id) + " · " + DG.cur.desc;
   renderDiagItem(); show("scr-diag");
 });
@@ -1605,12 +1640,12 @@ function diagRowsFromMaps(name, w){
   lv.forEach(str=>{
     const m = String(str).match(/^([A-L1-3]) (\d+)\/(\d+)/); if(!m) return;
     const L = ALL_LEVELS.find(x=>x.id===m[1]);
-    rows.push({ id:m[1], desc:L?L.desc:"", correct:+m[2], total:+m[3], missed:pm[m[1]]||[], errs:pd[m[1]]||{} });
+    rows.push({ id:m[1], desc:levelDesc(L, +m[3]), correct:+m[2], total:+m[3], missed:pm[m[1]]||[], errs:pd[m[1]]||{} });
   });
   return rows.sort((a,b)=>a.id<b.id?-1:1);
 }
 function diagRowsFromSession(){
-  return ALL_LEVELS.filter(l=>DG.done[l.id]).map(l=>({ id:l.id, desc:l.desc, correct:DG.done[l.id].correct, total:DG.done[l.id].total, missed:DG.done[l.id].missed||[], errs:DG.done[l.id].errs||{} }));
+  return ALL_LEVELS.filter(l=>DG.done[l.id]).map(l=>({ id:l.id, desc:levelDesc(l, DG.done[l.id].total), correct:DG.done[l.id].correct, total:DG.done[l.id].total, missed:DG.done[l.id].missed||[], errs:DG.done[l.id].errs||{} }));
 }
 
 /* ---------- First grade: skill breakdown + total ---------- */
@@ -1663,7 +1698,7 @@ function g1SummaryHTML(rows){
 }
 function decodingRecordHTML(info, rows, notes){
   let h = `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Decoding Record</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center</div></div></div>`;
-  h += `<div class="rr-info"><div><b>Student:</b> ${esc(info.name)}</div><div><b>Grade:</b> ${esc(info.grade||"—")}</div><div><b>Window:</b> ${esc(info.window)}</div><div><b>Date:</b> ${esc(info.date||"—")}</div><div><b>Examiner:</b> ${esc(info.examiner||"—")}</div><div><b>Levels given:</b> ${rows.map(r=>r.id).join(" + ")||"none"}</div></div>`;
+  h += `<div class="rr-info"><div><b>Student:</b> ${esc(info.name)}</div><div><b>Grade:</b> ${esc(String(info.grade)==="P1"?"Pre-1st":info.grade||"—")}</div><div><b>Window:</b> ${esc(info.window)}</div><div><b>Date:</b> ${esc(info.date||"—")}</div><div><b>Examiner:</b> ${esc(info.examiner||"—")}</div><div><b>Levels given:</b> ${rows.map(r=>r.id).join(" + ")||"none"}</div></div>`;
   if(!rows.length) return h + `<div class="notice">No decoding levels have been saved for this student and window.</div></div>`;
   h += `<table class="rr-table"><thead><tr><th>Level</th><th>Skill</th><th>Correct</th><th>Accuracy</th><th>Missed words</th></tr></thead><tbody>` +
     rows.map(r=>`<tr><td class="c"><b>${/^\d$/.test(r.id)?"Part "+r.id:r.id}</b></td><td>${esc(r.desc)}</td><td class="c">${r.correct}/${r.total}</td><td class="c">${Math.round(r.correct/r.total*100)}%</td><td style="direction:rtl;font-family:'David Libre',serif;font-size:20px;line-height:1.6">${r.missed.length ? missedCellHTML(r) : "<span style='font-family:inherit;font-size:13px;color:var(--grey);direction:ltr'>None</span>"}</td></tr>`).join("") + `</tbody></table>`;
@@ -1696,7 +1731,7 @@ $("diagRecordBtn").addEventListener("click", ()=>{
   const meta = diagMeta[S.name + "|" + S.window] || {};
   openRunRecord(decodingRecordHTML({ name:S.name, grade:S.grade, window:S.window, examiner:S.examiner||meta.examiner, date:new Date().toLocaleDateString() }, diagRowsFromSession(), notes), "scr-levels", false);
 });
-$("diagWorksheetBtn").addEventListener("click", ()=>worksheetFromRows(S.name + " · Grade " + S.grade + " · " + S.window, diagRowsFromSession(), "scr-levels"));
+$("diagWorksheetBtn").addEventListener("click", ()=>worksheetFromRows(S.name + " · " + gradeTxt(S.grade) + " · " + S.window, diagRowsFromSession(), "scr-levels"));
 function kqFix(w){ w=esc(w); return w.replace(/\ufb3a\u05b8?/g,'<span class="kq">\ufb3a</span>'); }
 function renderDiagItem(){
   DG.marking = false; $("diagMark").style.display = "none";
@@ -1737,7 +1772,7 @@ function finishMarking(){
   });
   diagAdvance(false, toks);
 }
-function diagMark(ok){ if(ok) diagAdvance(true, []); else if(DG.ns) return; else startMarking(); }
+function diagMark(ok){ if(ok) diagAdvance(true, []); else if(DG.ns) return; else if(S.grade === "P1") diagAdvance(false, []); else startMarking(); }
 document.querySelectorAll("#diagNS .nsb").forEach(b=>b.addEventListener("click", ()=>{
   const k = b.dataset.k;
   if(DG.nsSel.has(k)){ DG.nsSel.delete(k); b.classList.remove("on"); } else { DG.nsSel.add(k); b.classList.add("on"); }
@@ -2364,7 +2399,7 @@ function updateW35Btn(){
 function w35Gate(){
   const nm = $("studentSel").value, g = $("gradeSel").value, w = $("windowSel").value;
   const fb = $("beginBtn"), db = $("beginDiagBtn"), note = $("g2Note");
-  if(!is35(g)){ if(g && g !== "2" && g !== "1") fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; return; }
+  if(!is35(g)){ if(g && !isDecodingOnly(g)) fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; return; }
   fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; db.style.display = "block";
   if(!nm || w !== "Winter") return;
   const admin = currentRole === "admin", st = status35(nm, g);
@@ -2781,7 +2816,7 @@ async function tryResume(){
   }catch(e){}
 }
 const _checkReady2 = checkReady;
-checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); };
+checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); p1Gate(); };
 loadTeachers();
 tryResume();
 </script>
