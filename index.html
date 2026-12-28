@@ -882,6 +882,7 @@ function classDecodingHTML(rows, w){
     <div class="rr-scroll"><table class="rr-table rr-class"><thead><tr><th>Student</th><th>Gr</th>${head}<th>${allP1 ? "Missed letters" : "Missed words"}</th></tr></thead><tbody>${body}
     <tr style="background:#F2F5FB"><td colspan="2"><b>Class average</b></td>${avg}<td></td></tr></tbody></table></div>
     ${errSummaryHTML(D.tally, allP1 ? "Class: letters to practice (most often first)" : "Class: letters and vowels marked wrong (most often first)", allP1)}
+    ${otherSlipsHTML(Object.values(D.agg).flatMap(a=>a.errList||[]), "Class: other slips (not counted, most often first)")}
     <div class="rr-note">${allP1 ? "Names and sounds are scored separately, out of " + P1_LETTER_COUNT + " letters each." : "Each cell shows correct / total for that level, then the percent."} Level descriptions: ${D.used.map(id=>(/^\d$/.test(id)?"Part "+id:id)+" = "+esc(D.agg[id].desc)).join("; ")}.</div>`;
 }
 /* One-page class practice sheet built from decoding results: the weakest levels first, most-missed words first */
@@ -1461,7 +1462,7 @@ $("wsFromResultsBtn").addEventListener("click", ()=>{
 });
 
 /* ============ DECODING DIAGNOSTIC (A–L) ============ */
-const LEVELS = [{"id":"A","desc":"Letter / Sound + Vowel Recognition","items":["ל","ז","תּ","ר","ם","ב","צ","מ","שׁ","ך","פּ","ו","ק","ף","ג","כ","ט","א","נ","ת","ץ","בּ","י","ה","ן","כּ","שׂ","פ","ס","ד","ח","ע","ָ","ַ","ֵ","ֶ","ִ","ֻ","ְ","וּ","וֹ"],"labels":["Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel"]},{"id":"B","desc":"C+V blend / C+V+C blend","items":["פֶּ","טֹ","בֻ","קֵ","חִ","שֻׁב","גָד","רֵק","דֻר","מָן"],"labels":["CV blend","CV blend","CV blend","CV blend","CV blend","CVC blend","CVC blend","CVC blend","CVC blend","CVC blend"]},{"id":"C","desc":"CVCV / CVCVCV blend","items":["פֶּלֶ","עַמִ","יָבֹ","צֻרֵ","בִּקֵעַ","זַמֵרֻ","כֹּתָבֵ","טַפֵּנֻ"],"labels":["CVCV","CVCV","CVCV","CVCV","CVCVCV","CVCVCV","CVCVCV","CVCVCV"]},{"id":"D","desc":"Cholom Vav (Maleh) / Shoorook","items":["בּוֹקֶר","יַכּוּ","חוֹלֵק","וֶעֶזוּז","יוֹצֵא","וּמָלֵא","שׁוֹפָר","לוּלָב"],"labels":["Cholom Vav","Shoorook","Cholom Vav","Shoorook","Cholom Vav","Shoorook","Cholom Vav","Shoorook"]},{"id":"E","desc":"Similar looking letters","items":["כָּזֶה","בֶּצַע","הִנוֹ","חָלָב","וֶרֶד","זֶבֶד","טַלִית","מֶלַח","כֻּלָם","כַּנֵס","אוֹצָרוֹ","עָנָוִים","הַשְׂכֵּל","הַשֵׂמוֹת"],"labels":["Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters"]},{"id":"F","desc":"Similar looking Sofiot","items":["מְצַוֶךָּ","כָּמוֹךָ","דֶרֶךְ","רָצוּף","קִבּוּץ","חַלּוֹן","קִבֵּץ","אַף"],"labels":["Sofit","Sofit","Sofit","Sofit","Sofit","Sofit","Sofit","Sofit"]},{"id":"G","desc":"Patach Ganuva (Ach vs Cha)","items":["נִתּוּחַ","פָּתַח","יָרֵחַ","שׁוֹלֵחַ","טָבוּחַ","פּוֹתֵחַ","יִפָּתֵחַ","שָׁלַח"],"labels":["Ganuva (ach)","Normal order","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Normal order"]},{"id":"H","desc":"Silent Hei","items":["הֻכָּה","אֶמוּנָה","תּוֹרָה","בְּרָכָה","לַיְלָה","מִשְׁפָּחָה","קוֹמָה","שָׂדֶה"],"labels":["Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei"]},{"id":"I","desc":"Sounded & Silent Yud","items":["אַבוֹתַי","גוֹיֶךָ","אַבוֹתָיו","גָלוּי","עָלָיו","בָּנָיו","דְּבָרָיו","עָלַי"],"labels":["Sounded","Sounded","Silent","Sounded","Silent","Silent","Silent","Sounded"]},{"id":"J","desc":"Double duty Cholom","items":["מֹשֵׁל","תִּגשֹׁ","לָשׂבַע","נְפָשֹׁת","יִטשׁ","עֹשֶׂה","שֹׁמֵעַ","חַשׂךְ"],"labels":["Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom"]},{"id":"K","desc":"Articulated Vav","items":["עָוֹן","עַוֹנֵי","מִצְוֹת","עֲוֹנוֹת","מִצְוֹתֵיכֶם","עֲוֹנוֹתֵינוּ","תִּקְוָה","מִקְוֶה"],"labels":["Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav"]},{"id":"L","desc":"Shva Nah / Shva Nach","items":["מְאֹד","זִמְּרָה","הַלְלוּ","תִּשְׁמְרוּ","בָּךְ","וַיַשְׁקְ","חֶבְלֵי","יִצְרֵי"],"labels":["Shva Nah","Shva Nah","Shva Nach","Shva Nach","Shva Nach","Shva Nah","Shva Nach","Shva Nah"]}];
+const LEVELS = [{"id":"A","desc":"Letter / Sound + Vowel Recognition","items":["ל","ז","תּ","ר","ם","ב","צ","מ","שׁ","ך","פּ","ו","ק","ף","ג","כ","ט","א","נ","ת","ץ","בּ","י","ה","ן","כּ","שׂ","פ","ס","ד","ח","ע","ָ","ַ","ֵ","ֶ","ִ","ֻ","ְ","וּ","וֹ"],"labels":["Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Letter","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel","Vowel"]},{"id":"B","desc":"C+V blend / C+V+C blend","items":["פֶּ","טֹ","בֻ","קֵ","חִ","שֻׁב","גָד","רֵק","דֻר","מָן"],"labels":["CV blend","CV blend","CV blend","CV blend","CV blend","CVC blend","CVC blend","CVC blend","CVC blend","CVC blend"]},{"id":"C","desc":"CVCV / CVCVCV blend","items":["פֶּלֶ","עַמִ","יָבֹ","צֻרֵ","בִּקֵעַ","זַמֵרֻ","כֹּתָבֵ","טַפֵּנֻ"],"labels":["CVCV","CVCV","CVCV","CVCV","CVCVCV","CVCVCV","CVCVCV","CVCVCV"]},{"id":"D","desc":"Cholom Vav (Maleh) / Shoorook","items":["בּוֹקֶר","יַכּוּ","חוֹלֵק","וֶעֶזוּז","יוֹצֵא","וּמָלֵא","שׁוֹפָר","לוּלָב"],"labels":["Cholom Vav","Shoorook","Cholom Vav","Shoorook","Cholom Vav","Shoorook","Cholom Vav","Shoorook"]},{"id":"E","desc":"Similar looking letters","items":["כָּזֶה","בֶּצַע","הִנוֹ","חָלָב","וֶרֶד","זֶבֶד","טַלִית","מֶלַח","כֻּלָם","כַּנֵס","אוֹצָרוֹ","עָנָוִים","הַשְׂכֵּל","הַשֵׂמוֹת"],"labels":["Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters","Similar letters"]},{"id":"F","desc":"Similar looking Sofiot","items":["מְצַוֶךָּ","כָּמוֹךָ","דֶרֶךְ","רָצוּף","קִבּוּץ","חַלּוֹן","קִבֵּץ","אַף"],"labels":["Sofit","Sofit","Sofit","Sofit","Sofit","Sofit","Sofit","Sofit"]},{"id":"G","desc":"Patach Ganuva (Ach vs Cha)","items":["נִתּוּחַ","פָּתַח","יָרֵחַ","שׁוֹלֵחַ","טָבוּחַ","פּוֹתֵחַ","יִפָּתֵחַ","שָׁלַח"],"labels":["Ganuva (ach)","Normal order","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Ganuva (ach)","Normal order"]},{"id":"H","desc":"Silent Hei","items":["הֻכָּה","אֶמוּנָה","תּוֹרָה","בְּרָכָה","לַיְלָה","מִשְׁפָּחָה","קוֹמָה","שָׂדֶה"],"labels":["Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei","Silent Hei"]},{"id":"I","desc":"Sounded & Silent Yud","items":["אַבוֹתַי","גוֹיֶךָ","אַבוֹתָיו","גָלוּי","עָלָיו","בָּנָיו","דְּבָרָיו","עָלַי"],"labels":["Sounded","Sounded","Silent","Sounded","Silent","Silent","Silent","Sounded"]},{"id":"J","desc":"Double duty Cholom","items":["מֹשֵׁל","תִּגשׁ","לָשׂבַע","נְפָשֹׁת","יִטשׁ","עֹשֶׂה","שֹׁמֵעַ","חַשׂךְ"],"labels":["Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom","Double Cholom"]},{"id":"K","desc":"Articulated Vav","items":["עָוֹן","עַוֹנֵי","מִצְוֹת","עֲוֹנוֹת","מִצְוֹתֵיכֶם","עֲוֹנוֹתֵינוּ","תִּקְוָה","מִקְוֶה"],"labels":["Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav","Articulated Vav"]},{"id":"L","desc":"Shva Nah / Shva Nach","items":["מְאֹד","זִמְּרָה","הַלְלוּ","תִּשְׁמְרוּ","בָּךְ","וַיַשְׁקְ","חֶבְלֵי","יִצְרֵי"],"labels":["Shva Nah","Shva Nah","Shva Nach","Shva Nach","Shva Nach","Shva Nah","Shva Nach","Shva Nah"]}];
 
 const G1_LEVELS = [{"id": "1", "desc": "Letters and vowels", "items": ["ל", "ז", "תּ", "ר", "ם", "ב", "צ", "מ", "שׁ", "ך", "פּ", "ו", "ק", "ף", "ג", "כ", "ט", "א", "נ", "ת", "ץ", "בּ", "י", "ה", "ן", "כּ", "שׂ", "פ", "ס", "ד", "ח", "ע", "◌ָ", "◌ַ", "◌ֵ", "◌ֶ", "◌ְ"], "labels": ["Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Vowel sign", "Vowel sign", "Vowel sign", "Vowel sign", "Vowel sign"], "skills": [["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"]]}, {"id": "2", "desc": "One-syllable words", "items": ["דָּג", "לֵב", "זֶה", "גַּן", "שְׁמַע", "יָד", "שֵׁם", "אֶת", "חַג", "זְמַן", "שָׁם", "עֵץ", "פֶּה", "בַּת", "בֵּן"], "labels": ["Kamatz", "Tzeirei", "Segol", "Patach", "Sheva (voiced) + Patach", "Kamatz", "Tzeirei", "Segol", "Patach", "Sheva (voiced) + Patach", "Kamatz", "Tzeirei", "Segol", "Patach", "Tzeirei"], "skills": [["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Sheva (voiced)", "Patach"], ["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Sheva (voiced)", "Patach"], ["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Tzeirei"]]}, {"id": "3", "desc": "Two- and three-syllable words", "items": ["שַׁבָּת", "חָלָב", "חָבֵר", "יָשֵׁן", "סֵפֶר", "לֶחֶם", "יֶלֶד", "מֶלֶךְ", "יַלְדָּה", "בְּרָכָה", "מַתָּנָה", "מְבָרֵךְ", "מְלַמֵּד", "בְּהֵמָה", "מַחְבֶּרֶת"], "labels": ["Patach + Kamatz", "Kamatz", "Kamatz + Tzeirei", "Kamatz + Tzeirei", "Tzeirei + Segol", "Segol", "Segol", "Segol + Sheva (silent)", "Patach + Sheva (silent) + Kamatz", "Sheva (voiced) + Kamatz", "Patach + Kamatz", "Sheva (voiced) + Kamatz + Tzeirei", "Sheva (voiced) + Patach + Tzeirei", "Sheva (voiced) + Tzeirei + Kamatz", "Patach + Sheva (silent) + Segol"], "skills": [["Patach", "Kamatz"], ["Kamatz", "Kamatz"], ["Kamatz", "Tzeirei"], ["Kamatz", "Tzeirei"], ["Tzeirei", "Segol"], ["Segol", "Segol"], ["Segol", "Segol"], ["Segol", "Segol", "Sheva (silent)"], ["Patach", "Sheva (silent)", "Kamatz"], ["Sheva (voiced)", "Kamatz", "Kamatz"], ["Patach", "Kamatz", "Kamatz"], ["Sheva (voiced)", "Kamatz", "Tzeirei"], ["Sheva (voiced)", "Patach", "Tzeirei"], ["Sheva (voiced)", "Tzeirei", "Kamatz"], ["Patach", "Sheva (silent)", "Segol", "Segol"]]}];
 const ALL_LEVELS = LEVELS.concat(G1_LEVELS);
@@ -1581,7 +1582,7 @@ function renderLevels(){
     let score = "<span class='lscore' style='color:var(--grey)'>Not assessed</span>";
     if(r){
       const pct = Math.round(r.correct/r.total*100);
-      score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>` + (r.other && r.other.length ? `<div style="font-size:12px;color:#2F5F96;margin-top:3px">${r.other.length} other slip${r.other.length>1?"s":""} noted (not counted): <span style="font-family:'David Libre',serif;font-size:15px">${r.other.join(" ")}</span></div>` : "");
+      score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>` + ((o)=>o.length ? `<div style="font-size:12px;color:#2F5F96;margin-top:3px">${o.length} other slip${o.length>1?"s":""} noted (not counted): <span style="font-family:'David Libre',serif;font-size:15px">${o.map(esc).join(" ")}</span></div>` : "")(Object.keys(r.errs||{}).filter(w=>w.charAt(0)==="+").map(w=>w.slice(1)));
     }
     const lock = ((isG2 && S.window === "Fall") || p35) && r && r.prior && currentRole !== "admin";
     return `<div class="lvlcard${lock ? " locked" : ""}" ${lock ? "" : `data-lvl="${l.id}"`}><div class="lid">${lvlName(l.id)}</div><div class="ldesc">${l.desc}</div>${score}${lock ? `<div class="llock">Saved and locked</div>` : ""}</div>`;
@@ -1662,6 +1663,10 @@ function skillIdx(lvl, cl, label){
   out.sort((x,y)=>x-y);
   return out.length ? out : null;
 }
+/* Level J double-duty cholam: one dot does two jobs, so the cholam is not written on its own letter.
+   These words get a Cholam box on the letter that carries it (index into the word's letters). */
+const DD_CHOLAM = { "\u05EA\u05B4\u05BC\u05D2\u05E9\u05C1":1, "\u05DC\u05B8\u05E9\u05C2\u05D1\u05B7\u05E2":1, "\u05D9\u05B4\u05D8\u05E9\u05C1":1, "\u05D7\u05B7\u05E9\u05C2\u05DA\u05B0":1 };
+function wordClusters(word){ const cl = hebClusters(word), i = DD_CHOLAM[word]; if(i != null && cl[i] && !cl[i].vow) cl[i].vow = "Cholam"; return cl; }
 function skillWordHTML(word, idx){
   const cl = hebClusters(word);
   return cl.map((c,i)=>{ const t = esc((c.base ? c.lt : "") + c.vt); return idx.includes(i) ? `<span class="skl">${t}</span>` : t; }).join("");
@@ -1689,9 +1694,11 @@ function serializeDetail(map){
 function pdot(x){ return (x.length===1 && x.charCodeAt(0)>=0x591 && x.charCodeAt(0)<=0x5C7) ? "\u25CC"+x : x; }
 function tokText(x){ const c = x.charAt(0); return c==="N" ? "name" : c==="S" ? "sound" : c==="L" ? x.slice(1) : vname(x.slice(1)); }
 function tokLabel(t){ return t.charAt(0) === "L" ? t.slice(1) : vname(t.slice(1)); }
-function tallyErrs(rowsOrErrs){
+/* Error Detail entries whose word starts with "+" are OTHER SLIPS: a mistake outside the level's skill.
+   They are saved for the teacher but never count toward a level score. tallyErrs(x) skips them; tallyErrs(x, true) counts only them. */
+function tallyErrs(rowsOrErrs, otherOnly){
   const v = {}, l = {}, n = {}, sd = {};
-  rowsOrErrs.forEach(e=>Object.entries(e||{}).forEach(([w,toks])=>toks.forEach(t=>{
+  rowsOrErrs.forEach(e=>Object.entries(e||{}).filter(([w])=>(w.charAt(0) === "+") === !!otherOnly).forEach(([w,toks])=>toks.forEach(t=>{
     if(t === "N"){ n[w] = (n[w]||0) + 1; return; }
     if(t === "S"){ sd[w] = (sd[w]||0) + 1; return; }
     const m = t.charAt(0) === "V" ? v : l; const k = t.slice(1); m[k] = (m[k]||0) + 1;
@@ -1707,6 +1714,42 @@ function errSummaryHTML(tally, intro, p1){
     (Object.keys(tally.l).length ? `<div style="margin-top:4px"><b>Letters missed:</b> ${fmt(tally.l,false)}</div>` : "") +
     (Object.keys(tally.n||{}).length ? `<div style="margin-top:4px"><b>Names missed${part}:</b> ${fmt(tally.n,false)}</div>` : "") +
     (Object.keys(tally.s||{}).length ? `<div style="margin-top:4px"><b>Sounds missed${part}:</b> ${fmt(tally.s,false)}</div>` : "");
+}
+/* Which level an other slip is evidence for. The teacher's tap gives the letter or vowel; where it sits in the word gives the skill.
+   Returns a level id, or "" for a plain letter/vowel mistake. Rules are checked in this order. */
+const FINALS = "\u05DA\u05DD\u05DF\u05E3\u05E5";
+const SLIP_RULES = [
+  { lv:"L", say:"any sheva", test:(cl,j,isV)=>isV && cl[j].vow === "Sheva" },
+  { lv:"G", say:"\u05D7 or \u05E2 with a patach at the end of the word", test:(cl,j)=>j === cl.length-1 && "\u05D7\u05E2".includes(cl[j].letter) && cl[j].vow === "Patach" },
+  { lv:"H", say:"a \u05D4 with no vowel at the end of the word", test:(cl,j,isV)=>!isV && j === cl.length-1 && cl[j].letter === "\u05D4" && !cl[j].vow },
+  { lv:"F", say:"a final letter (\u05DA \u05DD \u05DF \u05E3 \u05E5)", test:(cl,j,isV)=>!isV && FINALS.includes(cl[j].letter) },
+  { lv:"K", say:"a \u05D5 with its own vowel, after a letter that already has a vowel", test:(cl,j)=>j > 0 && cl[j].letter === "\u05D5" && cl[j].vow && cl[j].vow !== "Shuruk" && cl[j-1].vow },
+  { lv:"D", say:"a cholam-vav (\u05D5\u05B9) or shuruk (\u05D5\u05BC)", test:(cl,j)=>cl[j].letter === "\u05D5" && (cl[j].vow === "Shuruk" || cl[j].vow === "Cholam") },
+  { lv:"I", say:"a \u05D9 with no vowel after a vowel (or the vowel just before it)", test:(cl,j,isV)=>(!isV && j > 0 && cl[j].letter === "\u05D9" && !cl[j].vow && cl[j-1].vow) || (isV && cl[j+1] && cl[j+1].letter === "\u05D9" && !cl[j+1].vow) },
+  { lv:"J", say:"a cholam shared with the dot of a \u05E9 or \u05E9\u05C2", test:(cl,j,isV,w)=>isV && cl[j].vow === "Cholam" && (DD_CHOLAM[w] === j || cl[j].letter === "\u05E9" || (cl[j+1] && cl[j+1].letter === "\u05E9")) },
+  { lv:"E", say:"any other look-alike letter (\u05D1/\u05DB, \u05D3/\u05E8, \u05D4/\u05D7/\u05EA, \u05D5/\u05D6, \u05D8/\u05DE, \u05E1, \u05E2/\u05E6, \u05D2/\u05E0, \u05E9)", test:(cl,j,isV)=>!isV && SIMILAR.includes(cl[j].letter) }
+];
+function slipSkill(word, tok){
+  const cl = wordClusters(word), isV = tok.charAt(0) === "V", k = tok.slice(1);
+  const at = cl.map((c,j)=>j).filter(j=>isV ? cl[j].vow === k : cl[j].letter === k);
+  for(const r of SLIP_RULES) if(at.some(j=>r.test(cl,j,isV,word))) return r.lv;
+  return "";
+}
+function otherSlipsHTML(errsList, intro){
+  const t = tallyErrs(errsList, true);
+  if(!Object.keys(t.v).length && !Object.keys(t.l).length) return "";
+  const ents = errsList.flatMap(e=>Object.entries(e||{}).filter(([w])=>w.charAt(0) === "+").map(([w,toks])=>[w.slice(1),toks]));
+  const words = [...new Set(ents.map(x=>x[0]))];
+  const bySkill = {}; let plain = 0;
+  ents.forEach(([w,toks])=>toks.forEach(tok=>{ const lv = slipSkill(w, tok); if(lv) bySkill[lv] = (bySkill[lv]||0) + 1; else plain++; }));
+  const fmt = (m,isV)=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span dir="ltr" style="display:inline-block;white-space:nowrap;margin-right:14px">${isV?esc(vname(k)):`<span style="font-family:'David Libre',serif;font-size:20px">${esc(k)}</span>`} <b>(${n})</b></span>`).join(" ");
+  const sk = Object.entries(bySkill).sort((a,b)=>b[1]-a[1]).map(([lv,n])=>{ const L = LEVELS.find(x=>x.id===lv); return `<span style="display:inline-block;white-space:nowrap;margin-right:14px">Level ${lv} ${L?esc(L.desc):""} <b>(${n})</b></span>`; }).join(" ");
+  return `<div class="rr-h" style="margin-top:14px;color:#2F5F96">${intro}</div>` +
+    `<div class="rr-note" style="margin:2px 0 4px">Mistakes outside the skill each level tests. They did not lower any level score or cause a retest. One is just a slip; the same one coming up again is worth practicing.</div>` +
+    (sk ? `<div style="margin-top:4px"><b>Points to:</b> ${sk}${plain?` <span style="color:var(--grey)">plus ${plain} plain letter/vowel slip${plain>1?"s":""}</span>`:""}</div>` : "") +
+    (Object.keys(t.v).length ? `<div style="margin-top:4px"><b>Vowels:</b> ${fmt(t.v,true)}</div>` : "") +
+    (Object.keys(t.l).length ? `<div style="margin-top:4px"><b>Letters:</b> ${fmt(t.l,false)}</div>` : "") +
+    `<div style="margin-top:4px"><b>In the words:</b> <span style="font-family:'David Libre',serif;font-size:19px">${words.map(esc).join(" &nbsp; ")}</span></div>`;
 }
 function missedCellHTML(r){
   return r.missed.map(w=>{
@@ -1783,6 +1826,7 @@ function decodingRecordHTML(info, rows, notes){
   h += `<table class="rr-table"><thead><tr><th>Level</th><th>Skill</th><th>Correct</th><th>Accuracy</th><th>${isP1 ? "Missed letters" : "Missed words"}</th></tr></thead><tbody>` +
     rows.map(r=>{ const ns = isP1 ? p1Counts(r) : null; const pc = n => Math.round(n/r.total*100) + "%"; return `<tr><td class="c"><b>${/^\d$/.test(r.id)?"Part "+r.id:r.id}</b></td><td>${esc(r.desc)}</td><td class="c">${ns ? `Names <b>${ns.names}/${r.total}</b><br>Sounds <b>${ns.sounds}/${r.total}</b>` : `${r.correct}/${r.total}`}</td><td class="c">${ns ? pc(ns.names) + "<br>" + pc(ns.sounds) : pc(r.correct)}</td><td style="direction:rtl;font-family:'David Libre',serif;font-size:20px;line-height:1.6">${r.missed.length ? missedCellHTML(r) : "<span style='font-family:inherit;font-size:13px;color:var(--grey);direction:ltr'>None</span>"}</td></tr>`; }).join("") + `</tbody></table>`;
   h += errSummaryHTML(tallyErrs(rows.map(r=>r.errs)), isP1 ? "Letters to practice" : "Letters and vowels marked wrong", isP1);
+  h += otherSlipsHTML(rows.map(r=>r.errs), "Other slips (not counted)");
   if(String(info.grade) === "1") h += g1SummaryHTML(rows);
   if(notes && ((notes.rs&&notes.rs.length)||(notes.bh&&notes.bh.length)||notes.txt)){
     h += `<div class="rr-h">Session notes</div>`;
@@ -1818,7 +1862,7 @@ function renderDiagItem(){
   DG.ns = DG.cur.id === "1" || S.grade === "P1";
   $("diagBtns").style.display = DG.ns ? "none" : ""; $("diagNS").style.display = DG.ns ? "block" : "none";
   if(DG.ns){ DG.nsSel = new Set(); document.querySelectorAll("#diagNS .nsb").forEach(b=>b.classList.remove("on")); $("diagNSnext").style.opacity = ".45"; }
-  const skW = DG.ns ? null : skillIdx(DG.cur.id, hebClusters(DG.cur.items[DG.idx]), DG.cur.labels && DG.cur.labels[DG.idx]);
+  const skW = DG.ns ? null : skillIdx(DG.cur.id, wordClusters(DG.cur.items[DG.idx]), DG.cur.labels && DG.cur.labels[DG.idx]);
   $("diagItem").innerHTML = skW ? skillWordHTML(DG.cur.items[DG.idx], skW) : kqFix(DG.ns ? pdot(DG.cur.items[DG.idx]) : DG.cur.items[DG.idx]);
   $("diagSkHint").style.display = skW ? "block" : "none";
   $("diagLabel").textContent = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
@@ -1830,14 +1874,14 @@ function diagAdvance(ok, toks){
   if(DG.idx >= DG.cur.items.length){
     const missed = DG.cur.items.filter((_,i)=>!DG.answers[i]);
     const errs = {}; DG.cur.items.forEach((it,i)=>{ if(!DG.answers[i] && DG.toks[i].length) errs[it] = DG.toks[i]; });
-    const other = DG.cur.items.filter(it => DG.other && DG.other[it]);
-    DG.done[DG.cur.id] = { correct: DG.answers.filter(Boolean).length, total: DG.cur.items.length, missed, errs, other };
+    DG.cur.items.forEach(it=>{ if(DG.other && DG.other[it] && DG.other[it].length) errs["+" + it] = DG.other[it]; });
+    DG.done[DG.cur.id] = { correct: DG.answers.filter(Boolean).length, total: DG.cur.items.length, missed, errs };
     DG.other = {};
     renderLevels(); show("scr-levels");
   } else renderDiagItem();
 }
 function startMarking(){
-  const cl = hebClusters(DG.cur.items[DG.idx]);
+  const cl = wordClusters(DG.cur.items[DG.idx]);
   DG.cl = cl; DG.sel = new Set(); DG.marking = true;
   DG.sk = skillIdx(DG.cur.id, cl, DG.cur.labels && DG.cur.labels[DG.idx]);
   $("diagBtns").style.display = "none"; $("diagMark").style.display = "block";
@@ -1868,14 +1912,17 @@ function diagVerdict(){
 }
 function finishMarking(){
   if(DG.sk && !DG.sel.size) return;
-  const toks = [];
+  const on = [], off = [];
   DG.sel.forEach(k=>{
     const [i,t] = k.split(":"); const c = DG.cl[+i];
     const tok = t === "L" ? "L" + c.letter : "V" + c.vow;
-    if(!toks.includes(tok)) toks.push(tok);
+    const list = (!DG.sk || selOnSkill(k)) ? on : off;
+    if(!list.includes(tok)) list.push(tok);
   });
-  if(DG.sk && ![...DG.sel].some(selOnSkill)){ DG.other = DG.other || {}; DG.other[DG.cur.items[DG.idx]] = toks; diagAdvance(true, []); return; }
-  diagAdvance(false, toks);
+  /* mistakes outside the skill are saved as other slips; only skill mistakes make the word a miss */
+  if(off.length){ DG.other = DG.other || {}; DG.other[DG.cur.items[DG.idx]] = off; }
+  if(DG.sk && !on.length){ diagAdvance(true, []); return; }
+  diagAdvance(false, on);
 }
 function diagMark(ok){ if(ok) diagAdvance(true, []); else if(DG.ns) return; else startMarking(); }
 document.querySelectorAll("#diagNS .nsb").forEach(b=>b.addEventListener("click", ()=>{
