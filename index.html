@@ -863,7 +863,7 @@ function classDecodingHTML(rows, w){
   if(!D.used.length) return "";
   const allP1 = rows.every(s=>String(s.grade) === "P1");
   const tested = D.per.filter(p=>p.lv.length).length;
-  const head = D.used.map(id=>`<th class="c">${/^\d$/.test(id)?"Part "+id:id}</th>`).join("");
+  const head = D.used.map(id=>`<th class="c">${lvlShort(id, w)}</th>`).join("");
   const body = D.per.map(p=>{
     if(!p.lv.length) return `<tr><td>${esc(p.st.name)}</td><td class="c">${esc(p.st.grade)}</td><td class="c" colspan="${D.used.length}" style="color:#8A8578">Not tested this window</td><td></td></tr>`;
     const by = {}; p.lv.forEach(x=>by[x.id]=x);
@@ -874,7 +874,7 @@ function classDecodingHTML(rows, w){
       const pct = Math.round(x.correct/x.total*100);
       return `<td class="c"><b>${x.correct}/${x.total}</b><div style="font-size:10.5px;color:#6b665c">${pct}%</div></td>`;
     }).join("");
-    const miss = p.lv.filter(x=>x.missed.length).map(x=>`<span style="white-space:nowrap"><b style="font-family:'Nunito Sans',sans-serif;font-size:11px">${x.id}:</b> ${missedCellHTML(x)}</span>`).join(" &nbsp; ");
+    const miss = p.lv.filter(x=>x.missed.length).map(x=>`<span style="white-space:nowrap"><b style="font-family:'Nunito Sans',sans-serif;font-size:11px">${isG1W(x.id, w) ? lvlName(x.id, w) : x.id}:</b> ${missedCellHTML(x)}</span>`).join(" &nbsp; ");
     return `<tr><td><b>${esc(p.st.name)}</b></td><td class="c">${esc(p.st.grade)}</td>${cells}<td style="direction:rtl;font-family:'David Libre',serif;font-size:15px;line-height:1.5">${miss || "<span style='font-family:inherit;font-size:12px;color:#8A8578;direction:ltr'>None</span>"}</td></tr>`;
   }).join("");
   const avg = D.used.map(id=>{ const a = D.agg[id], pc = n => Math.round(n/a.nsTotal*100) + "%"; return `<td class="c">${allP1 && a.nsTotal ? `Names <b>${pc(a.names)}</b><br>Sounds <b>${pc(a.sounds)}</b>` : `<b>${Math.round(a.correct/a.total*100)}%</b>`}<div style="font-size:10.5px;color:#6b665c">${a.n} stud.</div></td>`; }).join("");
@@ -883,7 +883,7 @@ function classDecodingHTML(rows, w){
     <tr style="background:#F2F5FB"><td colspan="2"><b>Class average</b></td>${avg}<td></td></tr></tbody></table></div>
     ${errSummaryHTML(D.tally, allP1 ? "Class: letters to practice (most often first)" : "Class: letters and vowels marked wrong (most often first)", allP1)}
     ${otherSlipsHTML(Object.values(D.agg).flatMap(a=>a.errList||[]), "Class: other slips (not counted, most often first)")}
-    <div class="rr-note">${allP1 ? "Names and sounds are scored separately, out of " + P1_LETTER_COUNT + " letters each." : "Each cell shows correct / total for that level, then the percent."} Level descriptions: ${D.used.map(id=>(/^\d$/.test(id)?"Part "+id:id)+" = "+esc(D.agg[id].desc)).join("; ")}.</div>`;
+    <div class="rr-note">${allP1 ? "Names and sounds are scored separately, out of " + P1_LETTER_COUNT + " letters each." : "Each cell shows correct / total for that level, then the percent."} Level descriptions: ${D.used.map(id=>lvlShort(id, w)+" = "+esc(D.agg[id].desc)).join("; ")}.</div>`;
 }
 /* One-page class practice sheet built from decoding results: the weakest levels first, most-missed words first */
 function classDecodingSheetLevels(rows, w){
@@ -891,10 +891,10 @@ function classDecodingSheetLevels(rows, w){
   const lv = Object.values(D.agg).filter(a=>Object.keys(a.words).length)
     .sort((a,b)=>(a.correct/a.total)-(b.correct/b.total)).slice(0,6);
   return lv.map(a=>{
-    const L = ALL_LEVELS.find(x=>x.id===a.id);
+    const L = lvlDef(a.id, w);
     let words = Object.entries(a.words).sort((x,y)=>y[1]-x[1]).map(([t])=>t);
     if(L && !(a.id === "A" && rows.some(s=>String(s.grade) === "P1") && !P1_VOWELS)) L.items.forEach(it=>{ if(words.length<8 && !words.includes(it)) words.push(it); });
-    return { id:a.id, desc:a.desc + " (" + (a.nsTotal === a.total ? "names " + Math.round(a.names/a.total*100) + "%, sounds " + Math.round(a.sounds/a.total*100) + "%" : Math.round(a.correct/a.total*100) + "% class accuracy") + ")", missed:words.slice(0,8) };
+    return { id:a.id, win:w, desc:a.desc + " (" + (a.nsTotal === a.total ? "names " + Math.round(a.names/a.total*100) + "%, sounds " + Math.round(a.sounds/a.total*100) + "%" : Math.round(a.correct/a.total*100) + "% class accuracy") + ")", missed:words.slice(0,8) };
   });
 }
 function classRecordHTML(rows, w, label){
@@ -1012,7 +1012,7 @@ function renderWorksheetHTML(title, subtitle, skillCounts, missedWords, missedBy
       <div class="wsItems">${missedWords.map(w=>`<span class="wsItem">${kqFix(w)}</span>`).join("")}</div></div>`;
   }
   if(missedByLevel && missedByLevel.length){
-    body += missedByLevel.map(lv=>`<div class="wsSkill"><div class="wsSkillHead">${lvlName(lv.id)} · ${lv.desc}</div>
+    body += missedByLevel.map(lv=>`<div class="wsSkill"><div class="wsSkillHead">${lvlName(lv.id, lv.win)} · ${lv.desc}</div>
       <div class="wsItems">${lv.missed.map(w=>`<span class="wsItem">${kqFix(w)}</span>`).join("")}</div></div>`).join("");
   }
   if(!body) body = "<p style='color:var(--grey)'>No skill errors were recorded for this selection.</p>";
@@ -1466,8 +1466,35 @@ const LEVELS = [{"id":"A","desc":"Letter / Sound + Vowel Recognition","items":["
 
 const G1_LEVELS = [{"id": "1", "desc": "Letters and vowels", "items": ["ל", "ז", "תּ", "ר", "ם", "ב", "צ", "מ", "שׁ", "ך", "פּ", "ו", "ק", "ף", "ג", "כ", "ט", "א", "נ", "ת", "ץ", "בּ", "י", "ה", "ן", "כּ", "שׂ", "פ", "ס", "ד", "ח", "ע", "◌ָ", "◌ַ", "◌ֵ", "◌ֶ", "◌ְ"], "labels": ["Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Letter", "Vowel sign", "Vowel sign", "Vowel sign", "Vowel sign", "Vowel sign"], "skills": [["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Letters"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"], ["Vowel signs (alone)"]]}, {"id": "2", "desc": "One-syllable words", "items": ["דָּג", "לֵב", "זֶה", "גַּן", "שְׁמַע", "יָד", "שֵׁם", "אֶת", "חַג", "זְמַן", "שָׁם", "עֵץ", "פֶּה", "בַּת", "בֵּן"], "labels": ["Kamatz", "Tzeirei", "Segol", "Patach", "Sheva (voiced) + Patach", "Kamatz", "Tzeirei", "Segol", "Patach", "Sheva (voiced) + Patach", "Kamatz", "Tzeirei", "Segol", "Patach", "Tzeirei"], "skills": [["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Sheva (voiced)", "Patach"], ["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Sheva (voiced)", "Patach"], ["Kamatz"], ["Tzeirei"], ["Segol"], ["Patach"], ["Tzeirei"]]}, {"id": "3", "desc": "Two- and three-syllable words", "items": ["שַׁבָּת", "חָלָב", "חָבֵר", "יָשֵׁן", "סֵפֶר", "לֶחֶם", "יֶלֶד", "מֶלֶךְ", "יַלְדָּה", "בְּרָכָה", "מַתָּנָה", "מְבָרֵךְ", "מְלַמֵּד", "בְּהֵמָה", "מַחְבֶּרֶת"], "labels": ["Patach + Kamatz", "Kamatz", "Kamatz + Tzeirei", "Kamatz + Tzeirei", "Tzeirei + Segol", "Segol", "Segol", "Segol + Sheva (silent)", "Patach + Sheva (silent) + Kamatz", "Sheva (voiced) + Kamatz", "Patach + Kamatz", "Sheva (voiced) + Kamatz + Tzeirei", "Sheva (voiced) + Patach + Tzeirei", "Sheva (voiced) + Tzeirei + Kamatz", "Patach + Sheva (silent) + Segol"], "skills": [["Patach", "Kamatz"], ["Kamatz", "Kamatz"], ["Kamatz", "Tzeirei"], ["Kamatz", "Tzeirei"], ["Tzeirei", "Segol"], ["Segol", "Segol"], ["Segol", "Segol"], ["Segol", "Segol", "Sheva (silent)"], ["Patach", "Sheva (silent)", "Kamatz"], ["Sheva (voiced)", "Kamatz", "Kamatz"], ["Patach", "Kamatz", "Kamatz"], ["Sheva (voiced)", "Kamatz", "Tzeirei"], ["Sheva (voiced)", "Patach", "Tzeirei"], ["Sheva (voiced)", "Tzeirei", "Kamatz"], ["Patach", "Sheva (silent)", "Segol", "Segol"]]}];
 const ALL_LEVELS = LEVELS.concat(G1_LEVELS);
-function lvlName(id){ return /^\d$/.test(id) ? "Part " + id : "Level " + id; }
-function dispLv(str){ return String(str).replace(/^(\d) /, "Part $1 "); }
+
+/* ============ FIRST GRADE WINTER: READING READINESS ============ */
+/* Levi, Dec 28, 2026: a new Winter test (no retest of the Fall parts). Cholam and Chirik plus the vowels already tested; no Kubutz (taught in January).
+   Section 1 has 15 words, Section 2 has 13 (Mrs. Bakaleynik took two out, Dec 28). In the Sheet they are saved in the "Part 2" and "Part 3" columns of the student's Winter row,
+   so ids "2" and "3" mean these words when the window is Winter, and the Fall parts otherwise. Do not change the words once testing has started.
+   G1W_OPEN: true = open to teachers in Winter; false = teachers cannot start it. */
+const G1W_OPEN = true;
+const G1_WINTER = [{"id": "2", "desc": "Single-syllable words", "items": ["טוֹב", "שִׁיר", "הַר", "יוֹם", "עִם", "נֵר", "קוֹל", "פִּיל", "צָב", "לֹא", "מִן", "שֶׁל", "חֹם", "אִישׁ", "גַּם"], "labels": ["Cholam", "Chirik", "Patach", "Cholam", "Chirik", "Tzeirei", "Cholam", "Chirik", "Kamatz", "Cholam", "Chirik", "Segol", "Cholam", "Chirik", "Patach"], "skills": [["Cholam"], ["Chirik"], ["Patach"], ["Cholam"], ["Chirik"], ["Tzeirei"], ["Cholam"], ["Chirik"], ["Kamatz"], ["Cholam"], ["Chirik"], ["Segol"], ["Cholam"], ["Chirik"], ["Patach"]]}, {"id": "3", "desc": "Multi-syllable words", "items": ["שָׁלוֹם", "יִתֵּן", "גָּדוֹל", "מַיִם", "כֹּהֵן", "מִדְבַּר", "אֹהֶל", "צִפּוֹר", "הֶהָרִים", "מְנוֹרָה", "יִשְׂרָאֵל", "מִפְּנֵי", "הָרִאשׁוֹן"], "labels": ["Kamatz + Cholam", "Chirik + Tzeirei", "Kamatz + Cholam", "Patach + Chirik", "Cholam + Tzeirei", "Chirik + Sheva (silent) + Patach", "Cholam + Segol", "Chirik + Cholam", "Segol + Kamatz + Chirik", "Sheva (voiced) + Cholam + Kamatz", "Chirik + Sheva (silent) + Kamatz + Tzeirei", "Chirik + Sheva (voiced) + Tzeirei", "Kamatz + Chirik + Cholam"], "skills": [["Kamatz", "Cholam"], ["Chirik", "Tzeirei"], ["Kamatz", "Cholam"], ["Patach", "Chirik"], ["Cholam", "Tzeirei"], ["Chirik", "Sheva (silent)", "Patach"], ["Cholam", "Segol"], ["Chirik", "Cholam"], ["Segol", "Kamatz", "Chirik"], ["Sheva (voiced)", "Cholam", "Kamatz"], ["Chirik", "Sheva (silent)", "Kamatz", "Tzeirei"], ["Chirik", "Sheva (voiced)", "Tzeirei"], ["Kamatz", "Chirik", "Cholam"]]}];
+const isG1W = (id, w) => w === "Winter" && /^[23]$/.test(id);
+/* The level definition for an id in a window */
+function lvlDef(id, w){ return (isG1W(id, w) ? G1_WINTER : ALL_LEVELS).find(l => l.id === id); }
+function lvlName(id, w){ return isG1W(id, w) ? "Section " + (id - 1) : /^\d$/.test(id) ? "Part " + id : "Level " + id; }
+/* Same, but Levels A-L as the letter alone */
+function lvlShort(id, w){ return /^\d$/.test(id) ? lvlName(id, w) : id; }
+function dispLv(str, w){ return String(str).replace(/^(\d) /, (_, d) => lvlName(d, w) + " "); }
+function g1WinterGate(){
+  const nm = $("studentSel").value, note = $("g2Note"), btn = $("beginDiagBtn");
+  if($("gradeSel").value !== "1" || $("windowSel").value !== "Winter") return;
+  btn.textContent = "Begin Winter Reading Readiness (untimed, 2 sections)";
+  if(!nm) return;
+  note.style.display = "block"; note.className = "notice";
+  if(!G1W_OPEN && currentRole !== "admin"){
+    note.innerHTML = "<b>Not open yet.</b> The first grade Winter assessment is still being set up.";
+    btn.textContent = "Reading Readiness opens soon"; btn.disabled = true; return;
+  }
+  const saved = lvLabels(nm, "Winter");
+  note.innerHTML = "<b>First grade Winter: Reading Readiness.</b> 15 single-syllable words and 13 multi-syllable words, with Cholam and Chirik plus the earlier vowels. No timer, and no retest of the Fall parts." +
+    (saved.length ? "<br><b>Already saved:</b> " + esc(saved.join(" · ")) + ". Testing a section again replaces that score." : "");
+}
 const isDecodingOnly = g => ["P1","1","2"].includes(String(g));
 const gradeTxt = g => String(g) === "P1" ? "Pre-1st" : "Grade " + g;
 
@@ -1498,7 +1525,7 @@ const nsText = (c, total) => "Names " + c.names + "/" + total + " · Sounds " + 
 /* The saved levels of one student as short labels; Pre-1st shows names and sounds */
 function lvLabels(name, w){
   const ns = p1Counts(diagRowsFromMaps(name, w).find(x => x.id === "A"));
-  return (diagMap[name + "|" + w] || []).map(x => ns && String(x).startsWith("A ") ? nsText(ns, P1_LETTER_COUNT) : dispLv(x));
+  return (diagMap[name + "|" + w] || []).map(x => ns && String(x).startsWith("A ") ? nsText(ns, P1_LETTER_COUNT) : dispLv(x, w));
 }
 function p1Gate(){
   const nm = $("studentSel").value, w = $("windowSel").value, note = $("g2Note"), btn = $("beginDiagBtn");
@@ -1530,8 +1557,9 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
   $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
   $("diagWho").textContent = S.name + " · " + gradeTxt(S.grade) + " · " + S.window;
-  $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? "First Grade Assessment · choose a part" : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
+  $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? (S.window === "Winter" ? "First Grade Reading Readiness · choose a section" : "First Grade Assessment · choose a part") : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
   if(S.grade === "P1") $("levelsHelp").textContent = "Untimed. Tap Level A. For each letter, ask for the name and the sound. If both are right, tap the green button. If not, tap what was missed (Name, Sound or both), then Next. Then Finish and Save.";
+  if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct or Incorrect. If it was incorrect, tap the exact letter or vowel that was missed, then Next. Then Finish and Save.";
   DG.done = {}; loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
   refreshPriorLevels();
 });
@@ -1558,13 +1586,13 @@ let showLevelA = false;
 function renderLevels(){
   if(S.retest){ renderRetestLevels(); return; }
   if(S.grade === "1" || S.grade === "P1"){
-    $("lvlGrid").innerHTML = (S.grade === "P1" ? [P1_LEVEL_A] : G1_LEVELS).map(l=>{
+    $("lvlGrid").innerHTML = (S.grade === "P1" ? [P1_LEVEL_A] : S.window === "Winter" ? G1_WINTER : G1_LEVELS).map(l=>{
       const r = DG.done[l.id];
       let score = "<span class='lscore' style='color:var(--grey)'>Not assessed</span>";
       const ns = r && S.grade === "P1" ? p1Counts({ id:l.id, ...r }) : null;
       if(ns) score = `<span class="lscore">${nsText(ns, r.total)}${r.prior ? " · saved earlier" : ""}</span>`;
       else if(r){ const pct = Math.round(r.correct/r.total*100); score = `<span class="lscore">${r.correct}/${r.total} correct · ${pct}%${r.prior ? " · saved earlier" : ""}</span>`; }
-      return `<div class="lvlcard" data-lvl="${l.id}"><div class="lid">${lvlName(l.id)}</div><div class="ldesc">${l.desc}</div>${score}</div>`;
+      return `<div class="lvlcard" data-lvl="${l.id}"><div class="lid">${lvlName(l.id, S.window)}</div><div class="ldesc">${l.desc}</div>${score}</div>`;
     }).join("");
     refreshDiagButtons(); return;
   }
@@ -1596,8 +1624,8 @@ $("lvlGrid").addEventListener("click", e=>{
   const c = e.target.closest(".lvlcard"); if(!c) return;
   if(c.id === "showA"){ showLevelA = true; renderLevels(); return; }
   if(!c.dataset.lvl) return;
-  DG.cur = (S.retest ? RETEST_LEVELS : S.grade === "P1" ? [P1_LEVEL_A] : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = []; DG.other = {};
-  $("diagLvlTitle").textContent = lvlName(DG.cur.id) + " · " + DG.cur.desc;
+  DG.cur = (S.retest ? RETEST_LEVELS : S.grade === "P1" ? [P1_LEVEL_A] : S.grade === "1" && S.window === "Winter" ? G1_WINTER : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = []; DG.other = {};
+  $("diagLvlTitle").textContent = lvlName(DG.cur.id, S.window) + " · " + DG.cur.desc;
   renderDiagItem(); show("scr-diag");
 });
 
@@ -1765,21 +1793,21 @@ function diagRowsFromMaps(name, w){
   const rows = [];
   lv.forEach(str=>{
     const m = String(str).match(/^([A-L1-3]) (\d+)\/(\d+)/); if(!m) return;
-    const L = ALL_LEVELS.find(x=>x.id===m[1]);
-    rows.push({ id:m[1], desc:levelDesc(L, +m[3]), correct:+m[2], total:+m[3], missed:pm[m[1]]||[], errs:pd[m[1]]||{} });
+    const L = lvlDef(m[1], w);
+    rows.push({ id:m[1], win:w, desc:levelDesc(L, +m[3]), correct:+m[2], total:+m[3], missed:pm[m[1]]||[], errs:pd[m[1]]||{} });
   });
   return rows.sort((a,b)=>a.id<b.id?-1:1);
 }
 function diagRowsFromSession(){
-  return ALL_LEVELS.filter(l=>DG.done[l.id]).map(l=>({ id:l.id, desc:levelDesc(l, DG.done[l.id].total), correct:DG.done[l.id].correct, total:DG.done[l.id].total, missed:DG.done[l.id].missed||[], errs:DG.done[l.id].errs||{} }));
+  return ALL_LEVELS.filter(l=>DG.done[l.id]).map(l=>({ id:l.id, win:S.window, desc:levelDesc(lvlDef(l.id, S.window), DG.done[l.id].total), correct:DG.done[l.id].correct, total:DG.done[l.id].total, missed:DG.done[l.id].missed||[], errs:DG.done[l.id].errs||{} }));
 }
 
 /* ---------- First grade: skill breakdown + total ---------- */
-const G1_SKILL_ORDER = ["Letters","Vowel signs (alone)","Kamatz","Patach","Tzeirei","Segol","Sheva (voiced)","Sheva (silent)"];
+const G1_SKILL_ORDER = ["Letters","Vowel signs (alone)","Kamatz","Patach","Tzeirei","Segol","Cholam","Chirik","Sheva (voiced)","Sheva (silent)"];
 function g1Stats(rows){
   const sk = {}; let pts = 0, poss = 0, parts = 0;
   rows.forEach(r=>{
-    const L = G1_LEVELS.find(x=>x.id===r.id); if(!L) return;
+    const L = lvlDef(r.id, r.win); if(!L || !L.skills) return;
     parts++; pts += r.correct; poss += r.total;
     L.items.forEach((it,i)=>{
       const miss = r.missed.includes(it);
@@ -1788,7 +1816,7 @@ function g1Stats(rows){
         const o = sk[k] = sk[k] || {ok:0,total:0}; o.total++;
         let bad = miss;
         if(miss && toks && toks.length){
-          const want = {"Letters":t=>t[0]==="L","Vowel signs (alone)":t=>t[0]==="V","Kamatz":t=>t==="VKamatz","Patach":t=>t==="VPatach","Tzeirei":t=>t==="VTzeirei","Segol":t=>t==="VSegol","Sheva (voiced)":t=>t==="VSheva","Sheva (silent)":t=>t==="VSheva"}[k];
+          const want = {"Letters":t=>t[0]==="L","Vowel signs (alone)":t=>t[0]==="V","Kamatz":t=>t==="VKamatz","Patach":t=>t==="VPatach","Tzeirei":t=>t==="VTzeirei","Segol":t=>t==="VSegol","Cholam":t=>t==="VCholam","Chirik":t=>t==="VChirik","Sheva (voiced)":t=>t==="VSheva","Sheva (silent)":t=>t==="VSheva"}[k];
           if(want && !toks.some(t=>t==="N"||t==="S")) bad = toks.some(want);
         }
         if(!bad) o.ok++;
@@ -1803,7 +1831,7 @@ function g1Stats(rows){
 function g1SummaryHTML(rows){
   const st = g1Stats(rows.filter(r=>/^\d$/.test(r.id)));
   if(!st.parts) return "";
-  const pct = Math.round(st.pts/st.poss*100);
+  const pct = Math.round(st.pts/st.poss*100), winter = rows.some(r=>isG1W(r.id, r.win));
   let nsLine = "";
   const p1 = rows.find(r=>r.id==="1");
   if(p1){
@@ -1814,17 +1842,17 @@ function g1SummaryHTML(rows){
     const p = Math.round(x.ok/x.total*100), weak = p < 80;
     return `<tr><td>${esc(x.k)}</td><td class="c">${x.ok}/${x.total}</td><td class="c">${p}%</td><td class="c" style="font-weight:700;color:${weak?"var(--err)":"var(--ok)"}">${weak?"Reteach":"Secure"}</td></tr>`;
   }).join("");
-  return `<div style="margin-top:12px"><b>Total: ${st.pts}/${st.poss} (${pct}%)</b>${st.band?` &middot; Grade ${st.band}`:` &middot; <span style="color:var(--grey)">${st.parts} of 3 parts done</span>`}</div>${nsLine}
+  return `<div style="margin-top:12px"><b>Total: ${st.pts}/${st.poss} (${pct}%)</b>${st.band?` &middot; Grade ${st.band}`:` &middot; <span style="color:var(--grey)">${st.parts} of ${winter ? "2 sections" : "3 parts"} done</span>`}</div>${nsLine}
     <table class="rr-table" style="margin-top:8px"><thead><tr><th>Skill</th><th>Correct</th><th>Accuracy</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table>
-    <div class="rr-note">Each word counts toward every skill in it (for example, שְׁמַע counts for voiced Sheva and for Patach). In Part 1 an item counts as correct only when both the name and the sound were correct. Reteach = under 80% on that skill. Grades: E 64-67, G 54-63, S 47-53, NI 46 or fewer (when all 3 parts are done).</div>`;
+    <div class="rr-note">${winter ? "Each word counts toward every vowel in it (for example, שָׁלוֹם counts for Kamatz and for Cholam). When the exact letter or vowel was marked, only the vowel that was missed counts against its skill. Reteach = under 80% on that skill." : `Each word counts toward every skill in it (for example, שְׁמַע counts for voiced Sheva and for Patach). In Part 1 an item counts as correct only when both the name and the sound were correct. Reteach = under 80% on that skill. Grades: E 64-67, G 54-63, S 47-53, NI 46 or fewer (when all 3 parts are done).`}</div>`;
 }
 function decodingRecordHTML(info, rows, notes){
   const isP1 = String(info.grade) === "P1";
-  let h = `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Decoding Record</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center</div></div></div>`;
-  h += `<div class="rr-info"><div><b>Student:</b> ${esc(info.name)}</div><div><b>Grade:</b> ${esc(String(info.grade)==="P1"?"Pre-1st":info.grade||"—")}</div><div><b>Window:</b> ${esc(info.window)}</div><div><b>Date:</b> ${esc(info.date||"—")}</div><div><b>Examiner:</b> ${esc(info.examiner||"—")}</div><div><b>Levels given:</b> ${rows.map(r=>r.id).join(" + ")||"none"}</div></div>`;
+  let h = `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">${rows.some(r=>isG1W(r.id, r.win)) ? "Kriah Reading Readiness Record" : "Kriah Decoding Record"}</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center</div></div></div>`;
+  h += `<div class="rr-info"><div><b>Student:</b> ${esc(info.name)}</div><div><b>Grade:</b> ${esc(String(info.grade)==="P1"?"Pre-1st":info.grade||"—")}</div><div><b>Window:</b> ${esc(info.window)}</div><div><b>Date:</b> ${esc(info.date||"—")}</div><div><b>Examiner:</b> ${esc(info.examiner||"—")}</div><div><b>Levels given:</b> ${rows.map(r=>isG1W(r.id, r.win) ? lvlName(r.id, r.win) : r.id).join(" + ")||"none"}</div></div>`;
   if(!rows.length) return h + `<div class="notice">No decoding levels have been saved for this student and window.</div></div>`;
   h += `<table class="rr-table"><thead><tr><th>Level</th><th>Skill</th><th>Correct</th><th>Accuracy</th><th>${isP1 ? "Missed letters" : "Missed words"}</th></tr></thead><tbody>` +
-    rows.map(r=>{ const ns = isP1 ? p1Counts(r) : null; const pc = n => Math.round(n/r.total*100) + "%"; return `<tr><td class="c"><b>${/^\d$/.test(r.id)?"Part "+r.id:r.id}</b></td><td>${esc(r.desc)}</td><td class="c">${ns ? `Names <b>${ns.names}/${r.total}</b><br>Sounds <b>${ns.sounds}/${r.total}</b>` : `${r.correct}/${r.total}`}</td><td class="c">${ns ? pc(ns.names) + "<br>" + pc(ns.sounds) : pc(r.correct)}</td><td style="direction:rtl;font-family:'David Libre',serif;font-size:20px;line-height:1.6">${r.missed.length ? missedCellHTML(r) : "<span style='font-family:inherit;font-size:13px;color:var(--grey);direction:ltr'>None</span>"}</td></tr>`; }).join("") + `</tbody></table>`;
+    rows.map(r=>{ const ns = isP1 ? p1Counts(r) : null; const pc = n => Math.round(n/r.total*100) + "%"; return `<tr><td class="c"><b>${lvlShort(r.id, r.win)}</b></td><td>${esc(r.desc)}</td><td class="c">${ns ? `Names <b>${ns.names}/${r.total}</b><br>Sounds <b>${ns.sounds}/${r.total}</b>` : `${r.correct}/${r.total}`}</td><td class="c">${ns ? pc(ns.names) + "<br>" + pc(ns.sounds) : pc(r.correct)}</td><td style="direction:rtl;font-family:'David Libre',serif;font-size:20px;line-height:1.6">${r.missed.length ? missedCellHTML(r) : "<span style='font-family:inherit;font-size:13px;color:var(--grey);direction:ltr'>None</span>"}</td></tr>`; }).join("") + `</tbody></table>`;
   h += errSummaryHTML(tallyErrs(rows.map(r=>r.errs)), isP1 ? "Letters to practice" : "Letters and vowels marked wrong", isP1);
   h += otherSlipsHTML(rows.map(r=>r.errs), "Other slips (not counted)");
   if(String(info.grade) === "1") h += g1SummaryHTML(rows);
@@ -1837,7 +1865,7 @@ function decodingRecordHTML(info, rows, notes){
   return h + `</div>`;
 }
 function worksheetFromRows(who, rows, returnTo){
-  const mbl = rows.filter(r=>r.missed.length).map(r=>({id:r.id, desc:r.desc, missed:r.missed}));
+  const mbl = rows.filter(r=>r.missed.length).map(r=>({id:r.id, win:r.win, desc:r.desc, missed:r.missed}));
   openWorksheet(who, "Practice Sheet", "Based on the decoding diagnostic", null, null, mbl, returnTo);
 }
 function refreshDiagButtons(){
@@ -2904,7 +2932,7 @@ function renderAnl(){
   renderAnlDiag(w, g, sec);
 }
 function renderAnlDiag(w, g, sec){
-  const LV = String(g)==="P1" ? ["Names","Sounds"] : String(g)==="1" ? "123".split("") : "ABCDEFGHIJKL".split("");
+  const LV = String(g)==="P1" ? ["Names","Sounds"] : String(g)==="1" ? (w==="Winter" ? ["W2","W3"] : w ? ["1","2","3"] : ["1","2","3","W2","W3"]) : "ABCDEFGHIJKL".split("");
   const per = {}; LV.forEach(l=>per[l]=[]);
   const stu = new Set();
   (roster||[]).forEach(st=>{
@@ -2919,14 +2947,15 @@ function renderAnlDiag(w, g, sec){
       }
       lv.forEach(str=>{
         const m = String(str).match(/^([A-L1-3]) (\d+)\/(\d+)/);
-        if(m && per[m[1]] && +m[3]>0){ per[m[1]].push(+m[2]/+m[3]*100); stu.add(st.name); }
+        const k = m && (isG1W(m[1], win) ? "W" + m[1] : m[1]);
+        if(m && per[k] && +m[3]>0){ per[k].push(+m[2]/+m[3]*100); stu.add(st.name); }
       });
     });
   });
   $("anlDiagCount").textContent = stu.size + " student" + (stu.size===1?"":"s") + " with a decoding diagnostic saved";
   $("anlDiag").innerHTML = LV.map(l=>{
     const a = per[l]; const avg = a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null;
-    return `<div class="hrow"><span class="hl"${l.length>1?' style="width:56px"':""}>${/^\d$/.test(l)?"Part "+l:l}</span><div class="htrack"><div class="hfill" style="width:${avg||0}%"></div></div><span class="hn" style="width:auto; min-width:92px">${avg==null?"not yet":avg+"% · "+a.length+" student"+(a.length===1?"":"s")}</span></div>`;
+    return `<div class="hrow"><span class="hl"${l.length>1?` style="width:${l[0]==="W"?74:56}px"`:""}>${l[0]==="W" ? lvlName(l[1], "Winter") : /^\d$/.test(l)?"Part "+l:l}</span><div class="htrack"><div class="hfill" style="width:${avg||0}%"></div></div><span class="hn" style="width:auto; min-width:92px">${avg==null?"not yet":avg+"% · "+a.length+" student"+(a.length===1?"":"s")}</span></div>`;
   }).join("");
 }
 $("anlWin").addEventListener("change", renderAnl);
@@ -2975,7 +3004,7 @@ async function tryResume(){
   }catch(e){}
 }
 const _checkReady2 = checkReady;
-checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); p1Gate(); };
+checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); p1Gate(); g1WinterGate(); };
 loadTeachers();
 tryResume();
 </script>
