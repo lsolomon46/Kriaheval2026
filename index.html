@@ -631,6 +631,21 @@ const BANKS = {
 };
 let BANK = BANKS["35"];
 
+/* PREVIEW BRANCH ONLY, do not merge to main: nothing is ever sent to the Sheet, and one tap opens the test with a made-up student. */
+window.fetch = () => Promise.resolve(new Response("{\"ok\":true}", {status:200}));
+document.addEventListener("DOMContentLoaded", ()=>{
+  const b = document.createElement("div");
+  b.style.cssText = "position:sticky;top:0;z-index:999;background:#C9A227;color:#1E2430;font-weight:800;text-align:center;padding:8px;font-size:14px";
+  b.innerHTML = 'PREVIEW ONLY · nothing is saved &nbsp; <button id="demoGo" style="padding:6px 12px;font-weight:700">Try it with a sample student</button>';
+  document.body.prepend(b);
+  document.getElementById("demoGo").onclick = ()=>{
+    scopeRoster = teacherRoster = [{name:"Sample Student", grade:"1", active:true, section:"1st Grade Sample"}];
+    currentRole = "teacher"; teacherName = "Sample Teacher"; teacherSections = ["1st Grade Sample"];
+    $("windowSel").innerHTML = "<option>Winter</option>"; $("classSel").innerHTML = "<option>1st Grade Sample</option>";
+    fillStudents(); $("studentSel").value = "Sample Student"; onStudentChange(); $("beginDiagBtn").click();
+  };
+});
+
 /* ================================================================
    BENCHMARK CUTOFFS: switched OFF for now (raw-data-only mode).
    No Benchmark / Strategic / Intensive labels are shown anywhere.
