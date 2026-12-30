@@ -1157,6 +1157,7 @@ $("beginBtn").addEventListener("click", ()=>{
   BANK = +S.grade <= 5 ? BANKS["35"] : BANKS["68"];
   document.querySelector("#scr-p1 .tstate b").textContent = "Part 1 · " + BANK.p1label;
   S.plan35 = (S.window === "Winter" && hasPlan35(rosterSt(S.name))) ? plan35(S.name, S.grade) : null;
+  if(S.plan35 && !S.plan35.group) S.plan35 = null;   /* no Fall test: no plan, so the regular three parts open */
   buildP1(); show("scr-p1");
   const got = savedList(doneMap[S.name + "|" + S.window]);
   if(S.plan35 && S.plan35.parts.length && !S.plan35.parts.includes("1") && !got.includes("1")){
@@ -1183,8 +1184,8 @@ $("beginBtn").addEventListener("click", ()=>{
 });
 
 
-/* Word list (Part 1) is untimed for grades 3-5 from Winter 2026-27 on: its speed was never part of the letter. */
-const WL_UNTIMED = g => ["3","4","5"].includes(String(g));
+/* Word list (Part 1) is untimed for grades 3-5 and middle school girls from Winter 2026-27 on: its speed was never part of the letter. */
+const WL_UNTIMED = (g, name) => ["3","4","5"].includes(String(g)) || isMSG(rosterSt(name));
 /* ============ TIMED PROBE ENGINE ============ */
 function makeProbe(prefix, container, onDone, whole, untimed){
   const scr = $("scr-"+prefix);
@@ -1318,9 +1319,9 @@ function buildP1(){
     const segs = [...grid.querySelectorAll(".seg")];
     segs.forEach(s=>{ s.classList.toggle("beyond", +s.dataset.g > finalIdx); s.classList.toggle("after", +s.dataset.g > lastIdx && +s.dataset.g <= finalIdx); });
     const allItems = segs.map(s=>({ g:+s.dataset.g, text:s.textContent, skill:(s.dataset.skill||"Gen").split("·")[0], skills:(s.dataset.skill||"Gen"), err:s.classList.contains("err"), read:+s.dataset.g<=lastIdx, checked:+s.dataset.g<=finalIdx }));
-    S.parts.p1 = { elapsed, allItems, total:allItems.length, untimed:WL_UNTIMED(S.grade) };
+    S.parts.p1 = { elapsed, allItems, total:allItems.length, untimed:WL_UNTIMED(S.grade, S.name) };
     recomputePart("p1");
-  }, true, WL_UNTIMED(S.grade));
+  }, true, WL_UNTIMED(S.grade, S.name));
   grid.addEventListener("click", e=>{
     const sp = e.target.closest(".seg"); if(!sp) return;
     const ph = p1.getPhase();
@@ -1582,6 +1583,7 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   if($("gradeSel").value === "2" && $("windowSel").value === RETEST_WIN){ startRetest($("studentSel").value); return; }
   S.retest = null; $("diagRetestBack").style.display = "none"; $("diagFinish").textContent = "Finish and Save Diagnostic";
   S.plan35 = ($("windowSel").value === "Winter" && hasPlan35(rosterSt($("studentSel").value))) ? plan35($("studentSel").value, $("gradeSel").value) : null;
+  if(S.plan35 && !S.plan35.group) S.plan35 = null;
   S.name = $("studentSel").value;
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
   $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
@@ -2481,9 +2483,9 @@ function calc35(g, r){
 }
 function plan35(name, grade){
   const ms = isMSG(rosterSt(name)), g = ms ? MSG_RULE : String(grade), r = fallRow35(name);
-  if(!r) return { group:null };
+  if(!r) return { group:null, ms };
   const c = calc35(g, r);
-  if(!c) return { group:null };
+  if(!c) return { group:null, ms };
   const acc = c.acc, spd = c.spd;
   let group;
   if(acc < 75) group = "Intensive";
@@ -2583,8 +2585,9 @@ function render35(){
     h += rows.map(x => {
       const st = x.st, nm = esc(x.s.name);
       if(st.state === "untested" && list35 === "68G"){
-        const got = savedList(doneMap[x.s.name + "|Winter"]);
-        return `<button type="button" class="rt-row newonly" data-w35="${nm}" data-sec="${esc(x.s.section||"")}"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip new"><b>No Fall test</b></span>${["1","A","B"].map(p => `<span class="rt-chip${got.includes(p) ? " pass" : ""}">${PART_NAMES2[p]}${got.includes(p) ? " ✓" : ""}</span>`).join("")}<span style="font-size:13px;color:var(--grey)">Decoding levels: please ask the office.</span></span><span class="rt-go">Open →</span></button>`;
+        const got = savedList(doneMap[x.s.name + "|Winter"]), fin = ["1","A","B"].every(p => got.includes(p));
+        if(fin) return `<div class="rt-row allset"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip"><b>Did not take the Fall test</b></span><span class="rt-chip pass">Word list ✓</span><span class="rt-chip pass">Passage A ✓</span><span class="rt-chip pass">Passage B ✓</span></span><span class="rt-go">Winter fluency done ✓</span></div>`;
+        return `<button type="button" class="rt-row newonly" data-w35="${nm}" data-sec="${esc(x.s.section||"")}"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip new"><b>Did not take the Fall test</b></span>${["1","A","B"].map(p => `<span class="rt-chip${got.includes(p) ? " pass" : ""}">${PART_NAMES2[p]}${got.includes(p) ? " ✓" : ""}</span>`).join("")}<span style="font-size:13px;color:var(--grey)">Fluency only for now, no decoding levels.</span></span><span class="rt-go">Open →</span></button>`;
       }
       if(st.state === "untested") return `<div class="rt-row untested"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px;color:var(--grey)">No Fall Passages A and B saved. Please contact the office.</span></span></div>`;
       if(st.state === "none") return `<div class="rt-row allset"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip pass">${st.p.group}</span><span style="font-size:13px">${esc(say35(st.p.group, st.p.ms))}</span></span><span class="rt-go">No Winter test</span></div>`;
@@ -2617,7 +2620,7 @@ function print35(){
   const rows = students35().map(s => ({ s, st: status35(s.name, s.grade) }))
     .sort((a,b)=> String(a.s.section).localeCompare(String(b.s.section), undefined, {numeric:true}) || a.s.name.localeCompare(b.s.name));
   const label = $("w35Class").value || "All " + label35() + " classes";
-  const what = st => st.state === "untested" ? "No Fall stories saved" : !st.p.parts.length ? say35(st.p.group, st.p.ms)
+  const what = st => st.state === "untested" ? (st.p.ms ? "Did not take the Fall test. Fluency only for now: word list, Passage A, Passage B" : "No Fall stories saved") : !st.p.parts.length ? say35(st.p.group, st.p.ms)
     : st.p.parts.map(x => PART_NAMES2[x]).join(", ") + (st.p.group === "Intensive" ? " · Levels B to L" : st.p.levels.length ? " · Levels " + st.p.levels.map(x => x + " (" + W35_NAME[x] + ")").join(", ") : "");
   const body = rows.map(x => `<tr${x.st.state === "none" ? ' style="color:#888"' : ""}><td><b>${esc(x.s.name)}</b></td><td class="c">${esc(x.s.section||"")}</td><td class="c">${x.st.p.group || "—"}</td><td>${esc(what(x.st))}</td><td></td></tr>`).join("");
   return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">${label35()} Kriah · Winter Testing List</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>
@@ -2646,7 +2649,11 @@ function w35Gate(){
   const admin = currentRole === "admin", st = status35(nm, g);
   const say = (html, cls) => { note.style.display = "block"; note.innerHTML = html; note.className = "notice" + (cls ? " " + cls : ""); };
   if(st.state === "untested" && ms){
-    say("<b>No Fall test.</b> Give the word list, Passage A and Passage B. Please ask the office which decoding levels to give.");
+    const got = savedList(doneMap[nm + "|Winter"]), fin = ["1","A","B"].every(p => got.includes(p));
+    say("<b>Did not take the Fall test.</b> Fluency only for now: word list, Passage A and Passage B. No decoding levels." + (fin ? " Fluency is done ✓" : ""));
+    fb.textContent = fin ? "Winter fluency done ✓" : "Begin Winter Fluency: Word list, Passage A, Passage B";
+    if(fin && !admin) fb.disabled = true;
+    if(!admin){ db.disabled = true; db.style.display = "none"; }
     return;
   }
   if(st.state === "untested"){
