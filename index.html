@@ -150,6 +150,11 @@ body.on-signin{background:radial-gradient(900px 520px at 15% -10%, #3E86E0 0%, r
 body.on-signin header.app{display:none;}
 #scr-signin{max-width:none; padding:28px 16px; min-height:100vh; align-items:center; justify-content:center; flex-direction:column;}
 #scr-signin.active{display:flex;}
+#returning{display:none; min-height:70vh; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:var(--navy); font-weight:700; font-size:17px;}
+#returning i{width:34px; height:34px; border:4px solid #C9D3E4; border-top-color:var(--navy); border-radius:50%; animation:sispin .8s linear infinite;}
+body.returning{background:#fff;}
+body.returning #returning{display:flex;}
+body.returning .screen{display:none !important;}
 .si-card{width:100%; max-width:420px; background:#fff; border-radius:20px; border-top:6px solid var(--gold); box-shadow:0 28px 70px rgba(8,25,60,.5); padding:32px 30px 24px;}
 .si-logo{display:block; margin:0 auto 16px; height:76px; width:auto;}
 .si-title{font-family:'Montserrat',sans-serif; font-size:22px; font-weight:800; text-align:center; color:var(--navy); margin:0;}
@@ -321,6 +326,9 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 </style>
 </head>
 <body class="on-signin">
+<script>/* Coming back from an assessment: show "Returning" instead of the sign-in page while the class loads. */
+try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "returning"; }catch(e){}</script>
+<div id="returning" role="status"><i></i><span>Returning to student setup…</span></div>
 <header class="app"><img class="logo" alt="Emek Hebrew Academy" data-logo><div class="titles"><h1>Kriah Exam</h1><span class="band">Decoding and Fluency · Pre-1st to Grade 8</span></div><span class="who" id="whoami"></span></header>
 
 <!-- ============ SIGN IN ============ -->
@@ -528,11 +536,12 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <div class="saveline" id="diagNotesSaveline" style="display:none"></div>
 
   <button class="btn-primary" id="diagFinish">Finish and Save Diagnostic</button>
-  <button class="btn-ghost exitBtn">✕ Exit to student setup without saving</button>
+  <button class="btn-ghost exitBtn" id="diagExit">✕ Exit to student setup without saving</button>
   <div class="saveline" id="diagSaveline" style="display:none"></div>
   <button class="btn-ghost" id="diagRecordBtn" style="display:none">Print Decoding Record →</button>
   <button class="btn-ghost" id="diagWorksheetBtn" style="display:none">Generate Practice Sheet →</button>
   <button class="btn-primary" id="diagRetestBack" style="display:none">← Back to the Winter Testing List</button>
+  <button class="btn-primary" id="diagSame" style="display:none">← Back to this student's page</button>
   <button class="btn-ghost" id="diagAgain" style="display:none">Test another student</button>
 </section>
 
@@ -591,6 +600,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
   <div class="saveline" id="saveline">Saving to Google Sheet…</div>
   <button class="btn-ghost" id="wsFromResultsBtn">Generate Practice Sheet →</button>
   <button class="btn-ghost" id="rrFromResultsBtn">Print Running Record →</button>
+  <button class="btn-primary" id="resSame">← Back to this student's page</button>
   <button class="btn-ghost" id="againBtn">Test another student</button>
 </section>
 
@@ -1124,6 +1134,7 @@ $("addBtn").addEventListener("click", async ()=>{
   if(!section){ $("addMsg").textContent = "Pick a class first."; return; }
   $("addMsg").textContent = "Saving…";
   try{
+    sheetChanged = true;
     await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify({action:"addStudent", name, grade:g, teacher:section})});
     const entry = {name, grade:g, active:true, section};
     if(scopeRoster) scopeRoster.push(entry);
@@ -1397,7 +1408,7 @@ function compactPart(P){
 let saveTimer = null;
 function scheduleSave(){
   const sl = $("saveline"); sl.textContent = "Saving change…"; sl.className = "saveline";
-  clearTimeout(saveTimer); saveTimer = setTimeout(saveResult, 900);
+  clearTimeout(saveTimer); saveTimer = setTimeout(()=>{ saveTimer = null; saveResult(); }, 900);
 }
 async function showResults(recalc){
   const prevNotes = (recalc === true && S.result) ? { readingStyle:S.result.readingStyle, behavior:S.result.behavior, notes:S.result.notes } : null;
@@ -1456,6 +1467,7 @@ async function showResults(recalc){
   };
   if(recalc === true){ scheduleSave(); return; }
   resetTagPanel("res");
+  $("resSame").textContent = "← Back to " + S.name + "'s page";
   show("scr-res");
   saveResult();
 }
@@ -1463,11 +1475,13 @@ async function saveResult(){
   const sl = $("saveline");
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet, so this result is not saved."; sl.className="saveline fail"; return; }
   try{
-    await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(S.result)});
+    sheetChanged = true;
+    await trackSave(fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(S.result)}));
     sl.textContent = S.corrections ? "Correction saved to Google Sheet ✓" : "Saved to Google Sheet ✓"; sl.className = "saveline ok";
   }catch(e){ sl.textContent = "Could not save (no connection). Check your connection before starting the next student."; sl.className = "saveline fail"; }
 }
 $("againBtn").addEventListener("click", ()=>backToSetup(true));
+$("resSame").addEventListener("click", ()=>backToSetup(false));
 $("wsFromResultsBtn").addEventListener("click", ()=>{
   const r = S.result;
   openWorksheet(r.name + " · Grade " + r.grade + " · " + r.window, "Practice Sheet",
@@ -1574,7 +1588,7 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? (S.window === "Winter" ? "First Grade Reading Readiness · choose a section" : "First Grade Assessment · choose a part") : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
   if(S.grade === "P1") $("levelsHelp").textContent = "Untimed. Tap Level A. For each letter, ask for the name and the sound. If both are right, tap the green button. If not, tap what was missed (Name, Sound or both), then Next. Then Finish and Save.";
   if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct or Incorrect. If it was incorrect, tap the exact letter or vowel that was missed, then Next. Then Finish and Save.";
-  DG.done = {}; loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
+  DG.done = {}; diagUnsaved(); loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
   refreshPriorLevels();
 });
 /* Levels already saved earlier for this student and window show as done (prior) so a returning teacher sees them. */
@@ -1640,8 +1654,10 @@ $("lvlGrid").addEventListener("click", e=>{
   if(!c.dataset.lvl) return;
   DG.cur = (S.retest ? RETEST_LEVELS : S.grade === "P1" ? [P1_LEVEL_A] : S.grade === "1" && S.window === "Winter" ? G1_WINTER : ALL_LEVELS).find(l=>l.id===c.dataset.lvl); DG.idx = 0; DG.answers = []; DG.toks = []; DG.other = {};
   $("diagLvlTitle").textContent = lvlName(DG.cur.id, S.window) + " · " + DG.cur.desc;
-  renderDiagItem(); show("scr-diag");
+  diagUnsaved(); renderDiagItem(); show("scr-diag");
 });
+/* Work not saved yet: only "Exit without saving" is offered. After Finish and Save it is replaced by the "Back to" buttons. */
+function diagUnsaved(){ $("diagSame").style.display = "none"; $("diagAgain").style.display = "none"; $("diagExit").style.display = ""; }
 
 /* ---------- Decoding record + practice sheet helpers ---------- */
 function parseDiagMissed(str){
@@ -2006,14 +2022,17 @@ $("diagFinish").addEventListener("click", async ()=>{
     if(fresh && r.missed.length) missedParts.push(l.id + ": " + r.missed.join(" "));
     if(fresh && r.errs && Object.keys(r.errs).length) detailParts[l.id] = r.errs;
   });
+  const changedBefore = sheetChanged;
   const payload = { action:"diagnostic", timestamp:new Date().toISOString(),
     name:S.name, grade:S.grade, window:S.window, examiner:S.examiner,
     levels, missed: missedParts.join("  |  "), detail: serializeDetail(detailParts) };
   const sl = $("diagSaveline"); sl.style.display = "block"; $("diagAgain").style.display = "block";
+  $("diagSame").textContent = "← Back to " + S.name + "'s page"; $("diagSame").style.display = "block";
   refreshDiagButtons();
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet. Results shown above only."; sl.className = "saveline fail"; return; }
   try{
-    await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(payload)});
+    sheetChanged = true;
+    await trackSave(fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(payload)}));
     sl.textContent = S.retest ? "Winter Kriah saved to Google Sheet ✓" : "Diagnostic saved to Google Sheet ✓"; sl.className = "saveline ok";
     if(S.retest){ $("diagRetestBack").style.display = "block"; renderRetestLevels(); }
     const dk = S.name + "|" + S.window;
@@ -2028,9 +2047,12 @@ $("diagFinish").addEventListener("click", async ()=>{
     ALL_LEVELS.forEach(l=>{ if(levels[l.id]) delete pd2[l.id]; });
     Object.keys(detailParts).forEach(k=>{ pd2[k] = detailParts[k]; });
     diagDetail[dk] = serializeDetail(pd2);
+    $("diagExit").style.display = "none";
+    sheetChanged = changedBefore;   /* the lists here now include this save, so going back needs no reload from the Sheet */
   }catch(e){ sl.textContent = "Could not save (no connection)."; sl.className = "saveline fail"; }
 });
 $("diagAgain").addEventListener("click", ()=>backToSetup(true));
+$("diagSame").addEventListener("click", ()=>backToSetup(false));
 
 /* diag button enables with the same conditions */
 const _checkReady = checkReady;
@@ -2213,7 +2235,7 @@ function startRetest(name){
   $("whoami").textContent = name + " · Gr 2 · " + S.window;
   $("diagWho").textContent = name + " · Grade 2 · " + S.window;
   $("levelsTitleText").textContent = "Winter Kriah · only this student's levels";
-  DG.done = {}; loadPriorLevels(); renderLevels(); resetTagPanel("diag");
+  DG.done = {}; diagUnsaved(); loadPriorLevels(); renderLevels(); resetTagPanel("diag");
   $("diagRetestBack").style.display = "none"; $("diagFinish").textContent = "Finish and Save Winter";
   show("scr-levels");
 }
@@ -2636,16 +2658,19 @@ function fallGate(){
 
 /* ============ SIGN IN / SIGN OUT ============ */
 let resumeInfo = null, teacherOpenWindows = null;
+let savingNow = null;   /* a save to the Sheet that has not been answered yet; resolves true when it was saved */
+let dataAt = 0, sheetChanged = false;   /* when the class data was last loaded, and whether anything was sent to the Sheet since */
 let teacherName = null, teacherRoster = null, teacherResults = null, teacherSections = null;
-async function loadTeacher(name){
+async function loadTeacher(name, signal){
   if(SCRIPT_URL.startsWith("PASTE")) return {ok:false, msg:"Not connected to a Sheet yet."};
   try{
-    const r = await fetch(SCRIPT_URL + "?action=teacher&name=" + encodeURIComponent(name));
+    const r = await fetch(SCRIPT_URL + "?action=teacher&name=" + encodeURIComponent(name), {signal});
     const j = await r.json();
-    if(j.error) return {ok:false, msg:"Could not find that teacher. Reload the page and try again."};
+    if(j.error) return {ok:false, refused:true, msg:"Could not find that teacher. Reload the page and try again."};
     teacherName = j.teacherName || name; teacherRoster = j.roster || []; teacherResults = j.results || [];
     teacherSections = j.sections || [];
     teacherOpenWindows = j.openWindows || null;
+    dataAt = Date.now(); sheetChanged = false;
     doneMap = {}; flagsMap = {}; diagMap = {}; diagMissed = {}; diagDetail = {}; diagMeta = {};
     (j.done || []).forEach(d => {
       doneMap[d.name + "|" + d.window] = d.parts;
@@ -2863,17 +2888,18 @@ $("srBack").addEventListener("click", ()=>show("scr-dash"));
 /* ============ ADMIN GATE ============ */
 let adminKey = null, adminLoaded = false;
 let adminErr = "";
-async function loadAdmin(keyArg, silent){
+async function loadAdmin(keyArg, silent, signal){
   adminErr = "";
   if(adminLoaded) return true;
   if(SCRIPT_URL.startsWith("PASTE")){ anlCache = []; adminLoaded = true; return true; }
   const key = keyArg || adminKey || window.prompt("Enter the admin passcode:");
   if(!key) return false;
   try{
-    const r = await fetch(SCRIPT_URL + "?action=admin&key=" + encodeURIComponent(key));
+    const r = await fetch(SCRIPT_URL + "?action=admin&key=" + encodeURIComponent(key), {signal});
     const j = await r.json();
     if(j.error){ adminErr = "That admin passcode is not correct."; if(!silent) window.alert(adminErr); adminKey = null; return false; }
     adminKey = key; adminLoaded = true;
+    dataAt = Date.now(); sheetChanged = false;
     anlCache = j.results || [];
     roster = j.roster || [];
     secOf = {}; roster.forEach(x=>{ if(x.section) secOf[x.name] = x.section; });
@@ -2989,33 +3015,85 @@ document.querySelectorAll(".exitBtn").forEach(b => b.addEventListener("click", (
     backToSetup(false);
   }
 }));
-/* Return to the student setup page, keeping the teacher (or admin) signed in with the same window and class. */
-function backToSetup(clearStudent){
+function trackSave(req){
+  const p = req.then(()=>true, ()=>false); savingNow = p;
+  p.then(()=>{ if(savingNow === p) savingNow = null; });
+  return req;
+}
+/* Return to the student setup page, keeping the teacher (or admin) signed in with the same window and class.
+   The page is refreshed so nothing from this assessment carries over. The class data already on hand goes along
+   (this tab only, deleted on arrival), so returning does not depend on the Sheet answering. */
+async function backToSetup(clearStudent){
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; saveResult(); }   /* a correction waiting to be saved */
+  if(savingNow){
+    /* let the save finish before leaving; if it does not go through, stay here so the teacher sees the message */
+    document.body.classList.add("returning");
+    const ok = await Promise.race([savingNow, new Promise(z=>setTimeout(()=>z(false), 20000))]);
+    savingNow = null;
+    if(!ok){
+      document.body.classList.remove("returning");
+      window.alert("The save has not gone through yet. Check your connection. If you leave now, this result may not be saved.");
+      return;
+    }
+  }
   try{ if(resumeInfo) sessionStorage.setItem("kriahResume", JSON.stringify(Object.assign({}, resumeInfo, {win:$("windowSel").value, cls:$("classSel").value, stu:clearStudent ? "" : $("studentSel").value}))); }catch(e){}
+  try{ if(resumeInfo) sessionStorage.setItem("kriahSnap", JSON.stringify({role:resumeInfo.role, at:dataAt, changed:sheetChanged,
+    maps:[doneMap, flagsMap, diagMap, diagMissed, diagDetail, diagMeta],
+    data:resumeInfo.role === "admin" ? [roster, anlCache] : [teacherName, teacherRoster, teacherResults, teacherSections, teacherOpenWindows]})); }
+  catch(e){ try{ sessionStorage.removeItem("kriahSnap"); }catch(e2){} }
   location.reload();
+}
+function useSnap(r, snap){
+  [doneMap, flagsMap, diagMap, diagMissed, diagDetail, diagMeta] = snap.maps;
+  dataAt = snap.at; sheetChanged = snap.changed;
+  if(r.role === "admin"){
+    [roster, anlCache] = snap.data; adminKey = r.key; adminLoaded = true;
+    secOf = {}; roster.forEach(x=>{ if(x.section) secOf[x.name] = x.section; });
+    fillSections();
+  } else [teacherName, teacherRoster, teacherResults, teacherSections, teacherOpenWindows] = snap.data;
 }
 
 $("examinerToggle").addEventListener("click", ()=>{ $("examinerBox").style.display = "block"; $("examinerToggle").style.display = "none"; $("examiner").focus(); });
+const SNAP_FRESH_MS = 30*60*1000, RESUME_WAIT_MS = 15000;
 async function tryResume(){
-  let r = null;
-  try{ r = JSON.parse(sessionStorage.getItem("kriahResume") || "null"); sessionStorage.removeItem("kriahResume"); }catch(e){}
-  if(!r) return;
+  let r = null, snap = null;
+  try{ r = JSON.parse(sessionStorage.getItem("kriahResume") || "null"); }catch(e){}
+  try{ snap = JSON.parse(sessionStorage.getItem("kriahSnap") || "null"); }catch(e){}
+  const finish = ()=>{
+    try{ sessionStorage.removeItem("kriahResume"); sessionStorage.removeItem("kriahSnap"); }catch(e){}
+    document.body.classList.remove("returning");
+  };
+  if(!r || (r.role !== "teacher" && r.role !== "admin")){ finish(); show("scr-signin"); return; }
+  const isAdmin = r.role === "admin";
+  if(snap && snap.role !== r.role) snap = null;
+  let stale = false;
   try{
-    if(r.role === "teacher"){
-      const res = await loadTeacher(r.name);
-      if(!res.ok) return;
-      resumeInfo = {role:"teacher", name:r.name};
-      enterAsTeacher();
-    } else if(r.role === "admin"){
-      const ok = await loadAdmin(r.key, true);
-      if(!ok) return;
-      scopeRoster = roster; resumeInfo = {role:"admin", key:r.key};
-      enterAsAdmin();
-    } else return;
+    if(snap && !snap.changed && Date.now() - snap.at < SNAP_FRESH_MS) useSnap(r, snap);   /* nothing was saved: go straight back */
+    else {
+      /* Something was saved (or the data is old): get the current list, and fall back to what we had if the Sheet does not answer. */
+      let ok = false, refused = false, msg = "";
+      for(let i = 0; i < (snap ? 1 : 2) && !ok && !refused; i++){
+        const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), RESUME_WAIT_MS);
+        if(isAdmin){ ok = await loadAdmin(r.key, true, ctl.signal); msg = adminErr; refused = !ok && /passcode/.test(adminErr); }
+        else { const res = await loadTeacher(r.name, ctl.signal); ok = res.ok; msg = res.msg; refused = !!res.refused; }
+        clearTimeout(t);
+      }
+      if(!ok && snap && !refused){ useSnap(r, snap); stale = true; ok = true; }
+      if(!ok){
+        finish(); siSetMode(r.role); show("scr-signin");
+        siFail(refused ? msg : "Could not reach the Sheet to reopen your class. Check your connection, then sign in again.");
+        return;
+      }
+    }
+    if(isAdmin){ scopeRoster = roster; resumeInfo = {role:"admin", key:r.key}; enterAsAdmin(); }
+    else { resumeInfo = {role:"teacher", name:r.name}; enterAsTeacher(); }
     if(r.win){ $("windowSel").value = r.win; $("windowSel").dispatchEvent(new Event("change")); }
     if(r.cls){ $("classSel").value = r.cls; $("classSel").dispatchEvent(new Event("change")); }
     if(r.stu){ $("studentSel").value = r.stu; $("studentSel").dispatchEvent(new Event("change")); }
+    if(stale){ $("setupNotice").style.display = "block"; $("setupNotice").textContent = "Could not refresh the class list just now, so the check marks may not show your last save yet. You can keep testing."; }
   }catch(e){}
+  finish();
+  if(!currentRole) show("scr-signin");
 }
 const _checkReady2 = checkReady;
 checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); p1Gate(); g1WinterGate(); };
