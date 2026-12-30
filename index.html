@@ -401,6 +401,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
   <button class="btn-ghost" id="dashBtn">View Class Dashboard (admin; pick a class, or leave blank for all) →</button>
   <button class="btn-primary" id="retestBtn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grade 2 Winter Testing List →</button>
   <button class="btn-primary" id="w35Btn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grades 3–5 Winter Testing List →</button>
+  <button class="btn-primary" id="w68Btn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grades 6–8 Girls Winter Testing List →</button>
   <button class="btn-ghost" id="myClassBtn">My Class Dashboard →</button>
   <button class="btn-ghost" id="anlBtn">View Analytics (admin) →</button>
 </section>
@@ -408,9 +409,9 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
 
 <!-- ============ GRADES 3-5 WINTER LIST ============ -->
 <section class="screen" id="scr-w35">
-  <h2 class="step">Grades 3–5 Winter Testing List <span class="hint">Winter · based on Fall results</span></h2>
+  <h2 class="step"><span id="w35Title">Grades 3–5 Winter Testing List</span> <span class="hint">Winter · based on Fall results</span></h2>
   <div class="notice">Only some students are tested in Winter, and each one only on what they need. Tap a name to open that student. Grayed out = no Winter test (Practice or Secure) or Winter complete.</div>
-  <div class="rt-rule"><span>Intensive: word list, Passage A, Passage B + Levels B–L</span><span>Targeted: word list, Passage A, Passage B + 2–3 levels</span><span>Fluency: Passage A + Passage B</span><span>Practice / Secure: no Winter test</span></div>
+  <div class="rt-rule"><span>Intensive: word list, Passage A, Passage B + Levels B–L</span><span id="w35RuleT">Targeted: word list, Passage A, Passage B + 2–3 levels</span><span>Fluency: Passage A + Passage B</span><span>Practice / Secure: no Winter test</span></div>
   <label>Class</label>
   <select id="w35Class"></select>
   <div class="rt-count" id="w35Count"></div>
@@ -1070,10 +1071,10 @@ function fillClasses(){
 }
 const PART_NAMES = { "1":"Word list", "A":"Passage A", "B":"Passage B" };
 function savedList(parts){ return String(parts||"").split("+").filter(p=>PART_NAMES[p]); }
-/* The fluency parts this student has to do in this window. In Winter, a Grade 3-5 student only does the parts in their plan (Fluency group: Passages A and B, no word list). */
+/* The fluency parts this student has to do in this window. In Winter, a student with a Winter plan (grades 3-5, middle school girls) only does the parts in their plan (Fluency group: Passages A and B, no word list). */
 function partsWanted(name, w){
   const st = (scopeRoster || []).find(s => s.name === name);
-  if(st && w === "Winter" && is35(st.grade)){
+  if(st && w === "Winter" && hasPlan35(st)){
     const p = plan35(name, st.grade);
     if(p.group && p.parts.length) return p.parts;
   }
@@ -1155,7 +1156,7 @@ $("beginBtn").addEventListener("click", ()=>{
   $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
   BANK = +S.grade <= 5 ? BANKS["35"] : BANKS["68"];
   document.querySelector("#scr-p1 .tstate b").textContent = "Part 1 · " + BANK.p1label;
-  S.plan35 = (is35(S.grade) && S.window === "Winter") ? plan35(S.name, S.grade) : null;
+  S.plan35 = (S.window === "Winter" && hasPlan35(rosterSt(S.name))) ? plan35(S.name, S.grade) : null;
   buildP1(); show("scr-p1");
   const got = savedList(doneMap[S.name + "|" + S.window]);
   if(S.plan35 && S.plan35.parts.length && !S.plan35.parts.includes("1") && !got.includes("1")){
@@ -1580,7 +1581,7 @@ const DG = { done:{}, cur:null, idx:0, answers:[] };
 $("beginDiagBtn").addEventListener("click", ()=>{
   if($("gradeSel").value === "2" && $("windowSel").value === RETEST_WIN){ startRetest($("studentSel").value); return; }
   S.retest = null; $("diagRetestBack").style.display = "none"; $("diagFinish").textContent = "Finish and Save Diagnostic";
-  S.plan35 = (is35($("gradeSel").value) && $("windowSel").value === "Winter") ? plan35($("studentSel").value, $("gradeSel").value) : null;
+  S.plan35 = ($("windowSel").value === "Winter" && hasPlan35(rosterSt($("studentSel").value))) ? plan35($("studentSel").value, $("gradeSel").value) : null;
   S.name = $("studentSel").value;
   S.grade = $("gradeSel").value; S.window = $("windowSel").value; S.examiner = $("examiner").value.trim() || (currentRole==="admin" ? "Admin" : (teacherName||""));
   $("whoami").textContent = S.name + " · " + (S.grade === "P1" ? "Pre-1st" : "Gr " + S.grade) + " · " + S.window;
@@ -2447,6 +2448,14 @@ const W35_GROUP = {
   Secure:   { parts:[],            cls:"allset", say:"No Winter test. Reading at the goal." }
 };
 const is35 = g => ["3","4","5"].includes(String(g));
+/* Middle school girls (grades 6-8) have a Winter plan too (Levi, Dec 30, 2026). Their groups use the 5th grade lines, the same as the printed action plans.
+   This is only for the Winter plan: it does not give them a letter grade. Boys' classes are not included (they are still finishing Fall). */
+const MSG_RULE = "5";
+const isMSG = st => !!st && ["6","7","8"].includes(String(st.grade)) && /^[678](\/[678])?G\b/.test(st.section || "");
+const rosterSt = name => (scopeRoster || []).find(s => s.name === name);
+const hasPlan35 = st => !!st && (is35(st.grade) || isMSG(st));
+const MSG_SAY = { Targeted:"Word list, Passage A, Passage B and the decoding levels below", Practice:"No Winter test. Keeps practicing in class and at home." };
+const say35 = (group, ms) => (ms && MSG_SAY[group]) || W35_GROUP[group].say;
 function fallRow35(name){
   const src = (currentRole === "admin" ? anlCache : teacherResults) || [];
   const m = src.filter(r => r.name === name && r.window === "Fall");
@@ -2471,7 +2480,7 @@ function calc35(g, r){
   return { acc, spd, read:rd, errs:er, nPass:ws.length, speedL, accCap, letter };
 }
 function plan35(name, grade){
-  const g = String(grade), r = fallRow35(name);
+  const ms = isMSG(rosterSt(name)), g = ms ? MSG_RULE : String(grade), r = fallRow35(name);
   if(!r) return { group:null };
   const c = calc35(g, r);
   if(!c) return { group:null };
@@ -2488,7 +2497,7 @@ function plan35(name, grade){
     levels = W35_SKILLS.map(s => ({ s, v:+(t[s]||0) })).filter(x => x.v > 0)
       .sort((a,b) => b.v - a.v || (b.s > a.s ? 1 : b.s < a.s ? -1 : 0)).slice(0,3).map(x => x.s);
   }
-  return { group, acc, spd, levels, parts:W35_GROUP[group].parts, letter:c.letter };
+  return { group, acc, spd, levels, parts:W35_GROUP[group].parts, ms, letter:ms ? null : c.letter };
 }
 /* Group from a row directly (used on Fall running records) */
 function group35(g, r){
@@ -2542,9 +2551,13 @@ function status35(name, grade){
   const lvLeft = p.levels.filter(x => !lv[x]);
   return { p, got, lv, partsLeft, lvLeft, state: partsLeft.length || lvLeft.length ? "needs" : "complete" };
 }
+let list35 = "35";   /* which list is open: "35" = grades 3-5, "68G" = middle school girls */
+const OFF_LIST68 = ["Rivka Tamar Boganim"];   /* Active is FALSE on the Roster (Dec 30, 2026) */
+const inList35 = s => s.active && !OFF_LIST68.includes(s.name) && (list35 === "68G" ? isMSG(s) : is35(s.grade));
+const label35 = () => list35 === "68G" ? "Grades 6–8 Girls" : "Grades 3–5";
 function students35(){
   const cls = $("w35Class").value;
-  return (scopeRoster || []).filter(s => s.active && is35(s.grade) && (!cls || s.section === cls));
+  return (scopeRoster || []).filter(s => inList35(s) && (!cls || s.section === cls));
 }
 function chips35(st){
   const P = PART_NAMES2, out = [];
@@ -2565,24 +2578,31 @@ function render35(){
   const secs = [...new Set(list.map(x => x.s.section || ""))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
   let h = "";
   secs.forEach(sec => {
-    const rows = list.filter(x => (x.s.section||"") === sec).sort((a,b) => order[a.st.state]-order[b.st.state] || (gOrder[a.st.p.group]??9)-(gOrder[b.st.p.group]??9) || a.s.name.localeCompare(b.s.name));
+    const rows = list.filter(x => (x.s.section||"") === sec).sort((a,b) => order[a.st.state]-order[b.st.state] || (gOrder[a.st.p.group]??9)-(gOrder[b.st.p.group]??9) || (list35 === "68G" && a.st.state === "needs" ? a.st.p.acc - b.st.p.acc : 0) || a.s.name.localeCompare(b.s.name));
     if(secs.length > 1 || sec) h += `<div class="rt-sec">${esc(sec || "No class")}</div>`;
     h += rows.map(x => {
       const st = x.st, nm = esc(x.s.name);
+      if(st.state === "untested" && list35 === "68G"){
+        const got = savedList(doneMap[x.s.name + "|Winter"]);
+        return `<button type="button" class="rt-row newonly" data-w35="${nm}" data-sec="${esc(x.s.section||"")}"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip new"><b>No Fall test</b></span>${["1","A","B"].map(p => `<span class="rt-chip${got.includes(p) ? " pass" : ""}">${PART_NAMES2[p]}${got.includes(p) ? " ✓" : ""}</span>`).join("")}<span style="font-size:13px;color:var(--grey)">Decoding levels: please ask the office.</span></span><span class="rt-go">Open →</span></button>`;
+      }
       if(st.state === "untested") return `<div class="rt-row untested"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px;color:var(--grey)">No Fall Passages A and B saved. Please contact the office.</span></span></div>`;
-      if(st.state === "none") return `<div class="rt-row allset"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip pass">${st.p.group}</span><span style="font-size:13px">${esc(W35_GROUP[st.p.group].say)}</span></span><span class="rt-go">No Winter test</span></div>`;
+      if(st.state === "none") return `<div class="rt-row allset"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip pass">${st.p.group}</span><span style="font-size:13px">${esc(say35(st.p.group, st.p.ms))}</span></span><span class="rt-go">No Winter test</span></div>`;
       const left = st.partsLeft.length + st.lvLeft.length;
       const go = st.state === "complete" ? "Winter complete ✓" : `${left} to give →`;
       const cls = st.state === "complete" ? "allset" : W35_GROUP[st.p.group].cls;
       return `<button type="button" class="rt-row ${cls}" data-w35="${nm}" data-sec="${esc(x.s.section||"")}"><span class="rt-name">${nm}</span><span class="rt-chips"><span class="rt-chip new"><b>${st.p.group}</b></span>${chips35(st)}</span><span class="rt-go">${go}</span></button>`;
     }).join("");
   });
-  $("w35List").innerHTML = h || `<div class="notice">No Grade 3–5 students in this selection.</div>`;
+  $("w35List").innerHTML = h || `<div class="notice">No ${label35()} students in this selection.</div>`;
 }
-function open35(){
-  const secs = [...new Set((scopeRoster||[]).filter(s => s.active && is35(s.grade)).map(s => s.section).filter(Boolean))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
+function open35(which){
+  list35 = which === "68G" ? "68G" : "35";
+  $("w35Title").textContent = label35() + " Winter Testing List";
+  $("w35RuleT").textContent = "Targeted: word list, Passage A, Passage B + " + (list35 === "68G" ? "3" : "2–3") + " levels";
+  const secs = [...new Set((scopeRoster||[]).filter(inList35).map(s => s.section).filter(Boolean))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
   const cur = $("w35Class").value || $("classSel").value;
-  $("w35Class").innerHTML = (secs.length > 1 ? `<option value="">All Grade 3–5 classes</option>` : "") + secs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  $("w35Class").innerHTML = (secs.length > 1 ? `<option value="">All ${label35()} classes</option>` : "") + secs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
   if(secs.includes(cur)) $("w35Class").value = cur;
   render35(); show("scr-w35");
 }
@@ -2596,15 +2616,16 @@ function pick35(name, sec){
 function print35(){
   const rows = students35().map(s => ({ s, st: status35(s.name, s.grade) }))
     .sort((a,b)=> String(a.s.section).localeCompare(String(b.s.section), undefined, {numeric:true}) || a.s.name.localeCompare(b.s.name));
-  const label = $("w35Class").value || "All Grade 3–5 classes";
-  const what = st => st.state === "untested" ? "No Fall stories saved" : !st.p.parts.length ? W35_GROUP[st.p.group].say
+  const label = $("w35Class").value || "All " + label35() + " classes";
+  const what = st => st.state === "untested" ? "No Fall stories saved" : !st.p.parts.length ? say35(st.p.group, st.p.ms)
     : st.p.parts.map(x => PART_NAMES2[x]).join(", ") + (st.p.group === "Intensive" ? " · Levels B to L" : st.p.levels.length ? " · Levels " + st.p.levels.map(x => x + " (" + W35_NAME[x] + ")").join(", ") : "");
   const body = rows.map(x => `<tr${x.st.state === "none" ? ' style="color:#888"' : ""}><td><b>${esc(x.s.name)}</b></td><td class="c">${esc(x.s.section||"")}</td><td class="c">${x.st.p.group || "—"}</td><td>${esc(what(x.st))}</td><td></td></tr>`).join("");
-  return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Grades 3–5 Kriah · Winter Testing List</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>
-    <div style="font-size:13.5px;margin-bottom:8px">Intensive: word list, Passage A, Passage B and Levels B to L. Targeted: word list, Passage A, Passage B and 2–3 levels. Fluency: Passage A and Passage B. Practice and Secure: no Winter test.</div>
+  return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">${label35()} Kriah · Winter Testing List</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>
+    <div style="font-size:13.5px;margin-bottom:8px">Intensive: word list, Passage A, Passage B and Levels B to L. Targeted: word list, Passage A, Passage B and ${list35 === "68G" ? "3" : "2–3"} levels. Fluency: Passage A and Passage B. Practice and Secure: no Winter test.</div>
     <table class="rr-table"><thead><tr><th>Student</th><th>Class</th><th>Group</th><th>What to give in Winter</th><th>Notes</th></tr></thead><tbody>${body || "<tr><td colspan='5'>No students.</td></tr>"}</tbody></table></div>`;
 }
-$("w35Btn").addEventListener("click", open35);
+$("w35Btn").addEventListener("click", () => open35("35"));
+$("w68Btn").addEventListener("click", () => open35("68G"));
 $("w35Class").addEventListener("change", render35);
 $("w35List").addEventListener("click", e => { const b = e.target.closest("[data-w35]"); if(b) pick35(b.dataset.w35, b.dataset.sec); });
 $("w35Back").addEventListener("click", () => show("scr-setup"));
@@ -2612,16 +2633,22 @@ $("w35Print").addEventListener("click", () => openRunRecord(print35(), "scr-w35"
 function updateW35Btn(){
   const has = (scopeRoster || []).some(s => s.active && is35(s.grade));
   $("w35Btn").style.display = has ? "block" : "none";
+  $("w68Btn").style.display = (scopeRoster || []).some(s => s.active && isMSG(s)) ? "block" : "none";
 }
-/* Setup screen: in Winter, a Grade 3-5 student can only start the parts and levels in their plan. */
+/* Setup screen: in Winter, a Grade 3-5 student or a middle school girl can only start the parts and levels in their plan. */
 function w35Gate(){
   const nm = $("studentSel").value, g = $("gradeSel").value, w = $("windowSel").value;
   const fb = $("beginBtn"), db = $("beginDiagBtn"), note = $("g2Note");
-  if(!is35(g)){ if(g && !isDecodingOnly(g)) fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; return; }
+  const ms = isMSG(rosterSt(nm));
+  if(!is35(g) && !ms){ if(g && !isDecodingOnly(g)) fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; return; }
   fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; db.style.display = "block";
   if(!nm || w !== "Winter") return;
   const admin = currentRole === "admin", st = status35(nm, g);
   const say = (html, cls) => { note.style.display = "block"; note.innerHTML = html; note.className = "notice" + (cls ? " " + cls : ""); };
+  if(st.state === "untested" && ms){
+    say("<b>No Fall test.</b> Give the word list, Passage A and Passage B. Please ask the office which decoding levels to give.");
+    return;
+  }
   if(st.state === "untested"){
     say("<b>Closed.</b> This student has no Fall Passages A and B saved. Please contact the office." + (admin ? " As admin you can still open the exam." : ""), "savedBanner");
     if(!admin){ fb.disabled = true; db.disabled = true; }
@@ -2629,13 +2656,13 @@ function w35Gate(){
   }
   const G = st.p.group;
   if(st.state === "none"){
-    say(`<b>${G}: no Winter test.</b> ${esc(W35_GROUP[G].say)} This student is tested again in Spring.` + (admin ? " As admin you can still open the exam." : ""), "savedBanner");
+    say(`<b>${G}: no Winter test.</b> ${esc(ms ? say35(G, ms).replace(/^No Winter test\. /, "") : say35(G, ms))}${ms ? "" : " This student is tested again in Spring."}` + (admin ? " As admin you can still open the exam." : ""), "savedBanner");
     if(!admin){ fb.disabled = true; db.disabled = true; fb.textContent = "No Winter test for this student"; db.style.display = "none"; }
     return;
   }
   const pl = st.p.parts.map(x => PART_NAMES2[x]).join(", ");
   const lvTxt = G === "Intensive" ? "Levels B to L" : st.p.levels.length ? "Levels " + st.p.levels.join(", ") : "";
-  say(`<b>${G}.</b> Winter for this student: ${esc(W35_GROUP[G].say)}.` +
+  say(`<b>${G}.</b> Winter for this student: ${esc(say35(G, ms))}.` +
       `<br><b>Fluency:</b> ${pl}${st.partsLeft.length ? " · still to do: " + st.partsLeft.map(x => PART_NAMES2[x]).join(", ") : " · done ✓"}` +
       (st.p.levels.length ? `<br><b>Decoding:</b> ${lvTxt}${st.lvLeft.length ? " · still to do: " + st.lvLeft.join(", ") : " · done ✓"}` : ""));
   if(!st.partsLeft.length && !admin){ fb.disabled = true; fb.textContent = "Winter fluency done ✓"; }
