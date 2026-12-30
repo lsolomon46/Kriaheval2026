@@ -1060,8 +1060,21 @@ function fillClasses(){
 }
 const PART_NAMES = { "1":"Word list", "A":"Passage A", "B":"Passage B" };
 function savedList(parts){ return String(parts||"").split("+").filter(p=>PART_NAMES[p]); }
-function savedSummary(parts){
-  const got = savedList(parts), need = ["1","A","B"].filter(p=>!got.includes(p));
+/* The fluency parts this student has to do in this window. In Winter, a Grade 3-5 student only does the parts in their plan (Fluency group: Passages A and B, no word list). */
+function partsWanted(name, w){
+  const st = (scopeRoster || []).find(s => s.name === name);
+  if(st && w === "Winter" && is35(st.grade)){
+    const p = plan35(name, st.grade);
+    if(p.group && p.parts.length) return p.parts;
+  }
+  return ["1","A","B"];
+}
+function partsDone(name, w){
+  const got = savedList(doneMap[name + "|" + w]);
+  return got.length > 0 && partsWanted(name, w).every(p => got.includes(p));
+}
+function savedSummary(parts, want){
+  const got = savedList(parts), need = (want || ["1","A","B"]).filter(p=>!got.includes(p));
   return "done: " + got.map(p=>p==="1"?"Word list":p).join(", ") + " · needs: " + need.map(p=>p==="1"?"Word list":p).join(", ");
 }
 function showSavedParts(){
@@ -1069,10 +1082,11 @@ function showSavedParts(){
   const parts = nm && w ? doneMap[nm + "|" + w] : null;
   const grade = $("gradeSel").value;
   if(!parts || isDecodingOnly(grade)){ box.style.display = "none"; return; }
-  const got = savedList(parts), need = ["1","A","B"].filter(p=>!got.includes(p));
+  const want = partsWanted(nm, w), got = savedList(parts), need = want.filter(p=>!got.includes(p));
   box.style.display = "block";
   box.innerHTML = "<b>Already saved this window:</b> " + got.map(p=>PART_NAMES[p] + " ✓").join(" · ") +
     (need.length ? "<br><b>Still to do:</b> " + need.map(p=>PART_NAMES[p]).join(" · ") + "<br><span style='font-weight:400'>The exam will open at the first part that is not saved yet.</span>"
+                 : want.length < 3 ? "<br>That is everything this student needs for Winter (Passage A and Passage B only, no word list)."
                  : "<br>All three parts are saved. Starting again will replace the saved scores.");
 }
 function fillStudents(){
@@ -1080,7 +1094,7 @@ function fillStudents(){
   const source = scopeRoster || [];
   const opts = !c ? "" : source.filter(s=>s.active && s.section===c).map(s=>{
     const parts = doneMap[s.name + "|" + w];
-    const tag = !parts ? "" : parts === "1+A+B" ? "  ✓ done" : `  ✓ partial · ${savedSummary(parts)}`;
+    const tag = !parts ? "" : partsDone(s.name, w) ? "  ✓ done" : `  ✓ partial · ${savedSummary(parts, partsWanted(s.name, w))}`;
     return `<option value="${esc(s.name)}">${esc(s.name)}${tag}</option>`;
   }).join("");
   $("studentSel").innerHTML = "<option value=''>" + (c ? "Select student…" : "Select a class first") + "</option>" + opts;
@@ -2038,7 +2052,7 @@ function renderDashboard(rows, w, whoLabel){
       ? "<span style='color:var(--grey)'>N/A · decoding only</span>"
       : !parts
         ? "<span style='color:var(--grey)'>Not yet</span>"
-        : parts === "1+A+B"
+        : partsDone(s.name, w)
           ? "<span style='color:var(--ok); font-weight:700'>Done ✓</span>"
           : `<span style='color:#8a6d00; font-weight:700'>Partial (${parts})</span>`;
     const row = (activeResultsCache||[]).find(r => r.name === s.name && r.window === w);
