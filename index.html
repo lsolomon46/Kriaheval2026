@@ -176,6 +176,9 @@ body.on-signin{background:radial-gradient(900px 520px at 15% -10%, #3E86E0 0%, r
 body.on-signin header.app{display:none;}
 #scr-signin{max-width:none; padding:28px 16px; min-height:100vh; align-items:center; justify-content:center; flex-direction:column;}
 #scr-signin.active{display:flex;}
+#unsaved{position:sticky; top:0; z-index:60; background:#FBEAE8; color:#8C1D12; border-bottom:2px solid #C0392B; padding:10px 14px; font-size:14.5px; line-height:1.6;}
+#unsaved button{font:inherit; font-weight:700; min-height:40px; margin:2px 4px; padding:4px 14px; border-radius:8px; border:1.5px solid #C0392B; background:#fff; color:#8C1D12;}
+@media print{#unsaved{display:none !important;}}
 #returning{display:none; min-height:70vh; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:var(--navy); font-weight:700; font-size:17px;}
 #returning i{width:34px; height:34px; border:4px solid #C9D3E4; border-top-color:var(--navy); border-radius:50%; animation:sispin .8s linear infinite;}
 body.returning{background:#fff;}
@@ -365,6 +368,7 @@ table.rr-class td,table.rr-class th{font-size:12.5px;}
 <body class="on-signin">
 <script>/* Coming back from an assessment: show "Returning" instead of the sign-in page while the class loads. */
 try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "returning"; }catch(e){}</script>
+<div id="unsaved" role="alert" style="display:none"></div>
 <div id="returning" role="status"><i></i><span>Returning to student setup…</span></div>
 <header class="app"><img class="logo" alt="Emek Hebrew Academy" data-logo><div class="titles"><h1>Kriah Exam</h1><span class="band">Decoding and Fluency · Pre-1st to Grade 8</span></div><span class="who" id="whoami"></span></header>
 
@@ -434,7 +438,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
     <label>Examiner <span style="font-weight:400;color:var(--grey)">(optional; leave blank if you are the examiner)</span></label>
     <input type="text" id="examiner" placeholder="Examiner name">
   </div>
-  <button class="btn-primary" id="beginBtn" disabled>Begin Fluency Exam (timed, 3 parts)</button>
+  <button class="btn-primary" id="beginBtn" disabled>Begin Fluency Exam (3 parts)</button>
   <button class="btn-primary" id="beginDiagBtn" disabled style="background:var(--gold); color:#1E2430">Begin Decoding Diagnostic (A–L, untimed)</button>
   <button class="btn-ghost" id="dashBtn">View Class Dashboard (admin; pick a class, or leave blank for all) →</button>
   <button class="btn-primary" id="retestBtn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grade 2 Winter Testing List →</button>
@@ -761,13 +765,12 @@ async function saveNotesFor(prefix){
   const sl = $(prefix+"NotesSaveline");
   sl.style.display = "block";
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet. Notes shown here only, not saved."; sl.className = "saveline fail"; return; }
-  try{
-    await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify({
-      action:"notes", name:S.name, grade:S.grade, window:S.window, timestamp:new Date().toISOString(),
-      readingStyle, behavior, notes
-    })});
-    sl.textContent = "Notes saved ✓"; sl.className = "saveline ok";
-  }catch(e){ sl.textContent = "Could not save notes (no connection)."; sl.className = "saveline fail"; }
+  sl.textContent = "Saving notes…"; sl.className = "saveline";
+  const ok = await trackSave(saveToSheet("notes-" + prefix, {
+    action:"notes", name:S.name, grade:S.grade, window:S.window, timestamp:new Date().toISOString(),
+    readingStyle, behavior, notes
+  }));
+  sl.textContent = ok ? "Notes saved ✓" : saveFailText(); sl.className = "saveline " + (ok ? "ok" : "fail");
 }
 initTagRow("resRSRow"); initTagRow("resBHRow");
 initTagRow("diagRSRow"); initTagRow("diagBHRow");
@@ -1245,7 +1248,8 @@ $("addBtn").addEventListener("click", async ()=>{
   $("addMsg").textContent = "Saving…";
   try{
     sheetChanged = true;
-    await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify({action:"addStudent", name, grade:g, teacher:section})});
+    const res = await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify({action:"addStudent", name, grade:g, teacher:section})});
+    if(JSON.parse(await res.text()).ok !== true) throw new Error("not confirmed");
     const entry = {name, grade:g, active:true, section};
     if(scopeRoster) scopeRoster.push(entry);
     if(scopeRoster !== roster) roster.push(entry);
@@ -1253,7 +1257,7 @@ $("addBtn").addEventListener("click", async ()=>{
     fillStudents(); $("studentSel").value = name; onStudentChange();
     $("newName").value = ""; $("newGrade").value = "";
     $("addMsg").textContent = "Added ✓ (" + section + ")";
-  }catch(e){ $("addMsg").textContent = "Could not save. Check connection."; }
+  }catch(e){ $("addMsg").textContent = "Could not confirm this was added. Reload the page and check the class list before adding the name again."; }
 });
 function checkReady(){
   const name = $("studentSel").value;
@@ -1293,8 +1297,8 @@ $("beginBtn").addEventListener("click", ()=>{
 });
 
 
-/* Word list (Part 1) is untimed for grades 3-5 and middle school girls from Winter 2026-27 on: its speed was never part of the letter. */
-const WL_UNTIMED = (g, name) => ["3","4","5"].includes(String(g)) || isMSG(rosterSt(name));
+/* Word list (Part 1) is untimed for every grade that takes it (Levi, Dec 30, 2026): its speed was never part of the letter. Older results that were timed still show as saved. */
+const WL_UNTIMED = g => ["3","4","5","6","7","8"].includes(String(g));
 /* ============ TIMED PROBE ENGINE ============ */
 function makeProbe(prefix, container, onDone, whole, untimed){
   const scr = $("scr-"+prefix);
@@ -1333,11 +1337,23 @@ function makeProbe(prefix, container, onDone, whole, untimed){
     if(left<=0){ stop(60); }
   }
   function stop(el){
-    clearInterval(timer); elapsed = Math.min(60, el);
+    clearInterval(timer); elapsed = Math.min(60, el); early.style.display = "none";
     setPhase("picklast");
     container.classList.add("pick-last");
     msg.innerHTML = whole ? "<b style='color:var(--err)'>Time!</b> Tap the item the student was reading at 60 seconds. The student then keeps reading to the end of the page. (If that item was misread, you can mark it as an error right after.)" : "<b style='color:var(--err)'>Time!</b> Now tap the LAST item the student read. (If that word was misread, you can mark it as an error right after.)";
     btn.style.display = "none"; if(cant) cant.style.display = "none";
+  }
+  /* Nobody finishes a page this fast, so an early stop is nearly always a slip (often a double tap on Start). */
+  let early = $(prefix+"early");
+  if(!early){ early = document.createElement("div"); early.id = prefix+"early"; early.className = "notice"; early.style.cssText = "background:#FBEAE8;border-left-color:#C0392B"; early.setAttribute("role","alert"); bar.insertAdjacentElement("afterend", early); }
+  early.style.display = "none";
+  const EARLY_SEC = 20;
+  function askEarly(el, go){
+    early.innerHTML = `<b>The timer ran only ${Math.max(1, Math.round(el))} second${Math.round(el) > 1 ? "s" : ""}.</b> Did the student really finish? The clock is still running.<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-primary" style="width:auto;flex:1;margin:0">No, keep going</button><button type="button" class="btn-ghost">Yes, stop the timer</button></div>`;
+    early.style.display = "block";
+    const [no, yes] = early.querySelectorAll("button");
+    no.onclick = ()=>{ early.style.display = "none"; };
+    yes.onclick = ()=>{ early.style.display = "none"; if(phase === "running") go(); };
   }
   function complete(finalIdx){
     if(untimed){ minuteIdx = finalIdx; elapsed = t0 ? (Date.now()-t0)/1000 : 60; }
@@ -1361,10 +1377,15 @@ function makeProbe(prefix, container, onDone, whole, untimed){
       btn.textContent = whole ? "Student finished the whole page" : "Student finished page";
       msg.textContent = whole ? "Timer running. Tap errors as you hear them. The student must read the whole list, even after 60 seconds." : "Timer running. Tap errors as you hear them.";
     } else if(phase==="running"){
-      if(!whole){ stop((Date.now()-t0)/1000); return; }   /* passages: stop here, teacher taps the last item read */
-      /* word list: finished the entire list inside the minute */
-      clearInterval(timer); elapsed = Math.min(60, (Date.now()-t0)/1000);
-      minuteIdx = total()-1; complete(minuteIdx);
+      const el = (Date.now()-t0)/1000;
+      if(el < 1.5) return;      /* second half of a double tap on Start */
+      const go = ()=>{
+        if(!whole){ stop(el); return; }   /* passages: stop here, teacher taps the last item read */
+        /* word list: finished the entire list inside the minute */
+        clearInterval(timer); elapsed = Math.min(60, el);
+        minuteIdx = total()-1; complete(minuteIdx);
+      };
+      if(el < EARLY_SEC) askEarly(el, go); else go();
     } else if(phase==="continue"){
       complete(total()-1);
     }
@@ -1428,9 +1449,9 @@ function buildP1(){
     const segs = [...grid.querySelectorAll(".seg")];
     segs.forEach(s=>{ s.classList.toggle("beyond", +s.dataset.g > finalIdx); s.classList.toggle("after", +s.dataset.g > lastIdx && +s.dataset.g <= finalIdx); });
     const allItems = segs.map(s=>({ g:+s.dataset.g, text:s.textContent, skill:(s.dataset.skill||"Gen").split("·")[0], skills:(s.dataset.skill||"Gen"), err:s.classList.contains("err"), read:+s.dataset.g<=lastIdx, checked:+s.dataset.g<=finalIdx }));
-    S.parts.p1 = { elapsed, allItems, total:allItems.length, untimed:WL_UNTIMED(S.grade, S.name) };
+    S.parts.p1 = { elapsed, allItems, total:allItems.length, untimed:WL_UNTIMED(S.grade) };
     recomputePart("p1");
-  }, true, WL_UNTIMED(S.grade, S.name));
+  }, true, WL_UNTIMED(S.grade));
   grid.addEventListener("click", e=>{
     const sp = e.target.closest(".seg"); if(!sp) return;
     const ph = p1.getPhase();
@@ -1516,6 +1537,116 @@ function compactPart(P){
            e: it.filter(i=>i.err).map(i=>i.g), l: read.length ? Math.max(...read) : -1, f: chk.length ? Math.max(...chk) : -1,
            el: Math.round((P.elapsed || 60) * 10) / 10 };
 }
+/* ============ SAVING ============
+   A test counts as saved only when the Sheet says so. Until then it is kept on this device (localStorage), sent again by itself,
+   and listed in the banner, so a dropped connection or an error in the Sheet cannot lose it. Everything goes out in the order it was given.
+   Sending the same test twice is harmless: the Sheet keeps one row per student and window. */
+const SAVE_KEY = "kriahUnsaved", SAVE_WAIT_MS = 40000;
+let saveMem = [], saveOnDevice = true, saveRun = null;
+function saveList(){
+  if(!saveOnDevice) return saveMem;
+  try{ return JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); }catch(e){ return saveMem; }
+}
+function savePut(list){
+  saveMem = list;
+  try{ if(list.length) localStorage.setItem(SAVE_KEY, JSON.stringify(list)); else localStorage.removeItem(SAVE_KEY); saveOnDevice = true; }
+  catch(e){ saveOnDevice = false; }
+  renderUnsaved();
+}
+async function sheetGet(q){
+  const c = new AbortController(), t = setTimeout(()=>c.abort(), 20000);
+  try{ return await (await fetch(SCRIPT_URL + q, {signal:c.signal})).json(); }catch(e){ return null; }finally{ clearTimeout(t); }
+}
+/* What the Sheet holds now for this student and window: the time of the last save (ms), 0 = nothing there, null = could not tell. */
+async function sheetTime(x){
+  const d = x.data, admin = currentRole === "admin" && adminKey, enc = encodeURIComponent, tch = x.by || teacherName || "";
+  if(!admin && !tch) return null;
+  if(d.action === "result"){
+    const j = await sheetGet("?action=detail&name=" + enc(d.name) + "&window=" + enc(d.window) + (admin ? "&key=" + enc(adminKey) : "&teacher=" + enc(tch)));
+    return !j || j.error ? null : j.ts ? Date.parse(j.ts) || null : 0;
+  }
+  const j = await sheetGet(admin ? "?action=admin&key=" + enc(adminKey) : "?action=teacher&name=" + enc(tch));
+  if(!j || j.error || !j.diagDone) return null;
+  const m = j.diagDone.filter(r => r.name === String(d.name).trim() && r.window === d.window);
+  return m.length ? Math.max(...m.map(r => Date.parse(r.ts) || 0)) || null : 0;
+}
+/* Send one item. True only when the Sheet confirms it. */
+async function sendOne(x){
+  const c = new AbortController(), t = setTimeout(()=>c.abort(), SAVE_WAIT_MS);
+  try{
+    const res = await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(x.data), signal:c.signal});
+    const j = JSON.parse(await res.text());
+    if(res.ok && j && j.ok === true) return true;
+  }catch(e){}finally{ clearTimeout(t); }
+  if(x.data.action === "notes") return false;
+  const at = await sheetTime(x);      /* no clear answer: look in the Sheet, the save may have gone in anyway */
+  return at != null && Math.abs(at - Date.parse(x.data.timestamp)) < 1500;
+}
+/* Send everything that is waiting, oldest first; stop at the first one that does not go through. */
+function flushSaves(){
+  if(saveRun) return saveRun;
+  const work = async ()=>{
+    for(;;){
+      const x = saveList().find(i => !i.hold); if(!x) return;
+      if(x.boot !== saveBoot){           /* left over from an earlier page: never write over something newer in the Sheet */
+        const at = await sheetTime(x);
+        if(at == null) return;
+        if(at > Date.parse(x.data.timestamp) + 1500){ savePut(saveList().map(i => i.id === x.id ? Object.assign(i, {hold:true}) : i)); continue; }
+      }
+      const ok = await sendOne(x);
+      if(!ok){ savePut(saveList().map(i => i.id === x.id ? Object.assign(i, {failed:true}) : i)); return; }
+      sheetChanged = true;
+      savePut(saveList().filter(i => !(i.id === x.id && i.rev === x.rev)));   /* a correction made meanwhile stays and goes out next */
+    }
+  };
+  saveRun = (navigator.locks ? navigator.locks.request("kriahSave", work) : work()).catch(()=>{}).then(()=>{ saveRun = null; renderUnsaved(); });
+  return saveRun;
+}
+const saveBoot = Date.now() + "-" + Math.random();
+/* Queue a save and send it. id: the same id replaces an earlier version of the same test. Resolves true when the Sheet has it. */
+async function saveToSheet(id, data){
+  id = saveBoot + ":" + id;
+  const list = saveList(), old = list.find(i => i.id === id), item = { id, rev:(old ? old.rev : 0) + 1 + Math.random(), boot:saveBoot, by:currentRole === "teacher" ? teacherName : "", data };
+  savePut(old ? list.map(i => i.id === id ? item : i) : list.concat(item));
+  sheetChanged = true;
+  while(saveRun) await saveRun;          /* an earlier send is finishing: then this one goes */
+  if(saveList().some(i => i.id === id)) await flushSaves();
+  return !saveList().some(i => i.id === id);
+}
+function saveFailText(){ return saveOnDevice ? "Not saved to the Sheet yet. It is kept on this device and will be sent again by itself. You can also tap Try again at the top." : "Not saved yet. Stay on this page and tap Try again at the top."; }
+function renderUnsaved(){
+  const box = document.getElementById("unsaved"); if(!box) return;
+  const all = saveList(), l = all.filter(i => i.failed || i.boot !== saveBoot), held = l.filter(i => i.hold);
+  if(!l.length || currentRole == null){ box.style.display = "none"; box.innerHTML = ""; return; }
+  const what = i => `${esc(i.data.name)} (${esc(i.data.window)} ${i.data.action === "result" ? "fluency" : i.data.action === "notes" ? "notes" : "decoding"})`;
+  const wait = l.filter(i => !i.hold);
+  box.style.display = "block";
+  box.innerHTML = (wait.length ? `<b>Not in the Sheet yet:</b> ${wait.map(what).join(", ")}. ${saveOnDevice ? "Kept on this device." : "Don't close this page."} <button type="button" data-us="go"${saveRun ? " disabled" : ""}>${saveRun ? "Sending…" : "Try again"}</button>` : "") +
+    held.map(i => `<div><b>Check this one:</b> ${what(i)} was never sent from this device, and the Sheet has a newer save. <button type="button" data-us="send" data-id="${esc(i.id)}">Send mine anyway</button> <button type="button" data-us="drop" data-id="${esc(i.id)}">Keep the newer one</button></div>`).join("");
+}
+document.getElementById("unsaved").addEventListener("click", async e=>{
+  const b = e.target.closest("[data-us]"); if(!b) return;
+  if(b.dataset.us === "drop"){ savePut(saveList().filter(i => i.id !== b.dataset.id)); return; }
+  if(b.dataset.us === "send") savePut(saveList().map(i => i.id === b.dataset.id ? Object.assign(i, {hold:false, boot:saveBoot}) : i));
+  const p = flushSaves(); renderUnsaved(); await p; savesSettled(); refreshSetup();
+});
+/* After a retry, bring the message on the open page up to date. */
+function savesSettled(){
+  const mine = saveList().some(i => i.boot === saveBoot);
+  if(!mine) ["saveline","diagSaveline","resNotesSaveline","diagNotesSaveline"].forEach(id => { const s = $(id); if(s.classList.contains("fail")){ s.textContent = "Saved to Google Sheet ✓"; s.className = "saveline ok"; } });
+}
+async function retrySaves(){
+  if(currentRole == null || saveRun || savingNow || !saveList().some(i => !i.hold)) return;
+  const before = saveList().length;
+  await flushSaves(); savesSettled();
+  if(saveList().length < before) refreshSetup();
+}
+/* On the setup page, reload the class list so the check marks include what was just sent. */
+function refreshSetup(){ if(currentRole != null && $("scr-setup").classList.contains("active")) backToSetup(false); }
+window.addEventListener("online", retrySaves);
+setInterval(retrySaves, 45000);
+window.addEventListener("beforeunload", e=>{ if(!saveOnDevice && saveMem.length){ e.preventDefault(); e.returnValue = ""; } });
+
 let saveTimer = null;
 function scheduleSave(){
   const sl = $("saveline"); sl.textContent = "Saving change…"; sl.className = "saveline";
@@ -1585,11 +1716,10 @@ async function showResults(recalc){
 async function saveResult(){
   const sl = $("saveline");
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet, so this result is not saved."; sl.className="saveline fail"; return; }
-  try{
-    sheetChanged = true;
-    await trackSave(fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(S.result)}));
-    sl.textContent = S.corrections ? "Correction saved to Google Sheet ✓" : "Saved to Google Sheet ✓"; sl.className = "saveline ok";
-  }catch(e){ sl.textContent = "Could not save (no connection). Check your connection before starting the next student."; sl.className = "saveline fail"; }
+  const sent = S.result, ok = await trackSave(saveToSheet("result", sent));
+  if(S.result !== sent || saveTimer) return;   /* a newer correction is on its way; its own save reports */
+  sl.textContent = ok ? (S.corrections ? "Correction saved to Google Sheet ✓" : "Saved to Google Sheet ✓") : saveFailText();
+  sl.className = "saveline " + (ok ? "ok" : "fail");
 }
 $("againBtn").addEventListener("click", ()=>backToSetup(true));
 $("resSame").addEventListener("click", ()=>backToSetup(false));
@@ -2156,13 +2286,14 @@ $("diagFinish").addEventListener("click", async ()=>{
   const payload = { action:"diagnostic", timestamp:new Date().toISOString(),
     name:S.name, grade:S.grade, window:S.window, examiner:S.examiner,
     levels, missed: missedParts.join("  |  "), detail: serializeDetail(detailParts) };
-  const sl = $("diagSaveline"); sl.style.display = "block"; $("diagAgain").style.display = "block";
+  const sl = $("diagSaveline"); sl.style.display = "block"; sl.textContent = "Saving to Google Sheet…"; sl.className = "saveline"; $("diagAgain").style.display = "block";
   $("diagSame").textContent = "← Back to " + S.name + "'s page"; $("diagSame").style.display = "block";
   refreshDiagButtons();
   if(SCRIPT_URL.startsWith("PASTE")){ sl.textContent = "Not connected to a Sheet. Results shown above only."; sl.className = "saveline fail"; return; }
+  const fin = $("diagFinish"); fin.disabled = true;      /* one tap, one save: a second tap used to make a second row */
   try{
-    sheetChanged = true;
-    await trackSave(fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(payload)}));
+    const ok = await trackSave(saveToSheet("diag" + Date.now(), payload));
+    if(!ok) throw new Error("not saved");
     sl.textContent = S.retest ? "Winter Kriah saved to Google Sheet ✓" : "Diagnostic saved to Google Sheet ✓"; sl.className = "saveline ok";
     if(S.retest){ $("diagRetestBack").style.display = "block"; renderRetestLevels(); }
     const dk = S.name + "|" + S.window;
@@ -2179,7 +2310,8 @@ $("diagFinish").addEventListener("click", async ()=>{
     diagDetail[dk] = serializeDetail(pd2);
     $("diagExit").style.display = "none";
     sheetChanged = changedBefore;   /* the lists here now include this save, so going back needs no reload from the Sheet */
-  }catch(e){ sl.textContent = "Could not save (no connection)."; sl.className = "saveline fail"; }
+  }catch(e){ sl.textContent = saveFailText(); sl.className = "saveline fail"; $("diagExit").style.display = "none"; }
+  finally{ fin.disabled = false; }
 });
 $("diagAgain").addEventListener("click", ()=>backToSetup(true));
 $("diagSame").addEventListener("click", ()=>backToSetup(false));
@@ -2467,7 +2599,7 @@ const KR_PLAN = {
     home:n=>`Keep reading together every day. Ask ${n} to read aloud to a younger sibling or at the Shabbos table.` }
 };
 const KR_SKILL = { C:"Basic blending", D:"Cholom Vav & Shuruk", E:"Look-alike letters", F:"Final letters", G:"Patach Genuva", H:"Silent Hei", I:"Yud", J:"Double-duty Cholom", K:"Articulated Vav", L:"Shva Na / Nach" };
-const krOneIn = a => { if(a >= 99.95) return "no mistakes"; const n = Math.round(100/(100-a)); return n <= 2 ? "1 in every 2 words" : `1 in every ${n} words`; };
+const krOneIn = a => { if(a >= 99.95) return "no mistakes"; const n = Math.round(100/(100-a)); return n <= 2 ? "1 mistake in every 2 words" : `1 mistake in every ${n} words`; };
 const krEvery = a => "1 in " + Math.round(100/(100-a));
 function krScale(title, note, val, segs, min, max, ticks, was){
   const pos = v => Math.max(0, Math.min(100, (v-min)/(max-min)*100)); let prev = min;
@@ -2498,6 +2630,8 @@ function krSkills(rec){
     return { name:KR_SKILL[x.k] || x.k, n:x.n, ex };
   });
 }
+/* School year of a test, so every Winter report says the same thing before and after January 1 */
+function schoolYear(d){ const t = new Date(d || Date.now()), y = t.getFullYear() - (t.getMonth() < 7 ? 1 : 0); return y + "\u2013" + String(y + 1).slice(2); }
 function readingReportHTML(rec){
   const g = ruleG(rec.name, rec.grade), ms = !is35(rec.grade), c = calc35(g, rec.raw);   /* g = the grade whose lines are used */
   if(!c || c.nPass < 2) return `<div class="rr-page"><div class="notice">The Reading Report needs both Passage A and Passage B for this window.</div></div>`;
@@ -2511,13 +2645,13 @@ function readingReportHTML(rec){
   const capped = c.letter !== c.speedL;
   const desc = c.accCap === "E" && !capped
     ? `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>${c.acc >= 99.95 ? "no mistakes" : "about " + krOneIn(c.acc)}</b>, which meets the goal for accuracy.`
-    : `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>about ${krOneIn(c.acc)}</b>.` + (capped ? ` That reading pace earned ${c.speedL==="G"?"a":"an"} ${c.speedL}, but there were too many mistakes, so the letter is ${c.letter}.` : "");
+    : `${n} read <b>${Math.round(c.spd)} words correctly in a minute</b> and made <b>${c.acc >= 99.95 ? "no mistakes" : "about " + krOneIn(c.acc)}</b>.` + (capped ? ` That reading pace earned ${c.speedL==="G"?"a":"an"} ${c.speedL}, but there were too many mistakes, so the letter is ${c.letter}.` : "");
   const fr = rec.window !== "Fall" ? (activeResultsCache||[]).filter(r => r.name === rec.name && r.window === "Fall").pop() : null;
   const fc = fr ? calc35(g, fr) : null, fOK = fc && fc.nPass === 2;
   const smax = Math.max(L.E*1.45, c.spd+6, fOK ? fc.spd+6 : 0);
   const sp = krScale("Reading speed: words read correctly in one minute", "", Math.min(c.spd, smax),
     [[L.S,"N",KR_COL.N],[L.G,"S",KR_COL.S],[L.E,"G",KR_COL.G],[smax,"E",KR_COL.E]], 0, smax, [[L.S,L.S],[L.G,L.G],[L.E,L.E]], fOK ? fc.spd : null);
-  const ac = krScale(`Mistakes: ${c.acc >= 99.95 ? "none" : "about " + krOneIn(c.acc)}`, `Goal: no more than ${krEvery(goal)}`, Math.max(c.acc, 62),
+  const ac = krScale(`Mistakes: ${c.acc >= 99.95 ? "none" : "about " + krOneIn(c.acc).replace("mistake ", "")}`, `Goal: no more than ${krEvery(goal)}`, Math.max(c.acc, 62),
     [[75,"Many mistakes",KR_COL.N],[gl,"","#d9822b"],[goal,"",KR_COL.S],[100,"Goal",KR_COL.E]], 60, 100, [[75,"1 in 4"],[gl,krEvery(gl)],[goal,krEvery(goal)]], fOK ? Math.max(fc.acc, 62) : null);
   const skills = krSkills(rec);
   /* growth table from every saved window */
@@ -2530,7 +2664,7 @@ function readingReportHTML(rec){
   }).join("");
   const date = rec.date ? fmtDate(rec.date) : "";
   return `<div class="rr-page kr${ms ? " msg" : ""}">
-  <div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Reading Report</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center &middot; ${esc(rec.window)} ${new Date(rec.date||Date.now()).getFullYear()}</div></div></div>
+  <div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Kriah Reading Report</div><div class="rr-sub">Emek Hebrew Academy &middot; Teichman Family Torah Center &middot; ${esc(rec.window)} ${schoolYear(rec.date)}</div></div></div>
   <div class="rr-info"><div><b>Student:</b> ${esc(rec.name)}</div><div><b>Grade &middot; class:</b> ${esc(rec.grade)}${cls ? " &middot; " + esc(cls) : ""}</div><div><b>Teacher:</b> ${esc(teacher||"")}</div><div><b>Read on:</b> ${date}</div></div>
   <div class="res"><div class="L" style="background:${KR_COL[c.letter]}">${c.letter}</div><div><h3>${KR_WORD[c.letter]}</h3><p>${desc}</p></div></div>
   ${sp}${ac}
@@ -2539,7 +2673,7 @@ function readingReportHTML(rec){
   <h4>Next step: ${P.h}</h4>
   <div class="two"><div class="box"><b class="h">In school</b>${school}</div><div class="box" style="border-left-color:var(--gold)"><b class="h">At home</b>${P.home(n)}</div></div>
   <h4>Skills to practice</h4>
-  ${skills.length ? skills.map(k => `<div class="sk"><span><b>${esc(k.name)}</b> &middot; ${k.n} mistakes</span><span class="heb">${k.ex.map(esc).join(" &middot; ")}</span></div>`).join("") : `<p class="how">No reading skill was missed more than once.</p>`}
+  ${skills.length ? skills.map(k => `<div class="sk"><span><b>${esc(k.name)}</b> &middot; ${k.n} mistake${k.n === 1 ? "" : "s"}</span><span class="heb">${k.ex.map(esc).join(" &middot; ")}</span></div>`).join("") : `<p class="how">No reading skill was missed more than once.</p>`}
   <h4>Growth this year</h4>
   <table><thead><tr><th>Window</th><th>Words correct a minute</th><th>Mistakes</th><th>Letter</th><th>Next step</th></tr></thead><tbody>${growth}</tbody></table>
   <div class="sign"><div>Teacher</div><div>Rabbi Levi Solomon, Principal</div><div>Parent signature</div></div>
@@ -2782,8 +2916,8 @@ function w35Gate(){
   const nm = $("studentSel").value, g = $("gradeSel").value, w = $("windowSel").value;
   const fb = $("beginBtn"), db = $("beginDiagBtn"), note = $("g2Note");
   const ms = isMSG(rosterSt(nm));
-  if(!is35(g) && !ms){ if(g && !isDecodingOnly(g)) fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; return; }
-  fb.textContent = "Begin Fluency Exam (timed, 3 parts)"; db.style.display = "block";
+  if(!is35(g) && !ms){ if(g && !isDecodingOnly(g)) fb.textContent = "Begin Fluency Exam (3 parts)"; return; }
+  fb.textContent = "Begin Fluency Exam (3 parts)"; db.style.display = "block";
   if(!nm || w !== "Winter") return;
   const admin = currentRole === "admin", st = status35(nm, g);
   const say = (html, cls) => { note.style.display = "block"; note.innerHTML = html; note.className = "notice" + (cls ? " " + cls : ""); };
@@ -2929,7 +3063,7 @@ $("siForm").addEventListener("submit", async ev=>{
     if(!res.ok){ siFail(res.msg); return; }
     try{ if($("siRemember").checked) localStorage.setItem("kriahTeacher", tname); else localStorage.removeItem("kriahTeacher"); }catch(e){}
     resumeInfo = {role:"teacher", name:tname};
-    enterAsTeacher();
+    enterAsTeacher(); retrySaves(); renderUnsaved();
   } else {
     const key = $("siAdminPass").value.trim();
     if(!key){ siFail("Please enter the admin passcode."); return; }
@@ -2940,13 +3074,13 @@ $("siForm").addEventListener("submit", async ev=>{
     $("siAdminPass").value = "";
     scopeRoster = roster;
     resumeInfo = {role:"admin", key:key};
-    enterAsAdmin();
+    enterAsAdmin(); retrySaves(); renderUnsaved();
   }
 });
 $("signOutBtn").addEventListener("click", ()=>{
   if(cmpCtl) cmpCtl.abort();
   resumeInfo = null; try{ sessionStorage.removeItem("kriahResume"); }catch(e){}
-  currentRole = null; scopeRoster = null;
+  currentRole = null; scopeRoster = null; renderUnsaved();
   teacherOpenWindows = null;
   teacherName = null; teacherRoster = null; teacherResults = null; teacherSections = null;
   adminKey = null; adminLoaded = false; anlCache = null; activeResultsCache = null;
@@ -3314,7 +3448,7 @@ document.querySelectorAll(".exitBtn").forEach(b => b.addEventListener("click", (
   }
 }));
 function trackSave(req){
-  const p = req.then(()=>true, ()=>false); savingNow = p;
+  const p = req.then(v=>v !== false, ()=>false); savingNow = p;
   p.then(()=>{ if(savingNow === p) savingNow = null; });
   return req;
 }
@@ -3326,13 +3460,14 @@ async function backToSetup(clearStudent){
   if(savingNow){
     /* let the save finish before leaving; if it does not go through, stay here so the teacher sees the message */
     document.body.classList.add("returning");
-    const ok = await Promise.race([savingNow, new Promise(z=>setTimeout(()=>z(false), 20000))]);
+    await Promise.race([savingNow, new Promise(z=>setTimeout(()=>z(false), 20000))]);
     savingNow = null;
-    if(!ok){
-      document.body.classList.remove("returning");
-      window.alert("The save has not gone through yet. Check your connection. If you leave now, this result may not be saved.");
-      return;
-    }
+  }
+  /* Not in the Sheet yet: it is kept on this device and the setup page shows it. Only if this device cannot keep it, stay here. */
+  if(!saveOnDevice && saveMem.length){
+    document.body.classList.remove("returning");
+    window.alert("This test is not saved yet, and this device can't keep a copy. Stay on this page and tap Try again at the top.");
+    return;
   }
   try{ if(resumeInfo) sessionStorage.setItem("kriahResume", JSON.stringify(Object.assign({}, resumeInfo, {win:$("windowSel").value, cls:$("classSel").value, stu:clearStudent ? "" : $("studentSel").value}))); }catch(e){}
   try{ if(resumeInfo) sessionStorage.setItem("kriahSnap", JSON.stringify({role:resumeInfo.role, at:dataAt, changed:sheetChanged,
@@ -3392,6 +3527,7 @@ async function tryResume(){
   }catch(e){}
   finish();
   if(!currentRole) show("scr-signin");
+  retrySaves(); renderUnsaved();
 }
 const _checkReady2 = checkReady;
 checkReady = function(){ _checkReady2(); g2Gate(); w35Gate(); fallGate(); p1Gate(); g1WinterGate(); };
