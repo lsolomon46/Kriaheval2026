@@ -234,13 +234,14 @@ table.rr-table td.c{text-align:center;}
 .verdict.none{background:#fff;color:#777;border:1.5px dashed #ccc;font-weight:600}
 
 .skhint{text-align:center;font-size:14px;color:#6b5a1a;margin-top:8px;font-weight:700}
-.g1head{font-weight:800;color:var(--navy);font-size:15px;margin:12px 0 6px}
-.g1grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
-.g1row{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:9px;padding:9px 11px;font:600 14px 'Nunito Sans',sans-serif;color:#1E2430;cursor:pointer}
-.g1row span{font-size:12.5px;font-weight:700;color:var(--grey);text-align:right}
-.g1row.done{background:#EAF5EC;border-color:#B5D9BC}.g1row.done span{color:var(--ok)}
-.g1row.part{background:#FFF8E5;border-color:#E8D08A}.g1row.part span{color:#8a6d00}
-.g1row.sel{outline:3px solid var(--navy)}
+.kidhead{font-weight:800;color:var(--navy);font-size:15px;margin:12px 0 6px}
+.kidgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.kidrow{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:9px;padding:9px 11px;font:600 14px 'Nunito Sans',sans-serif;color:#1E2430;cursor:pointer}
+.kidrow span{font-size:12.5px;font-weight:700;color:var(--grey);text-align:right}
+.kidrow.done{background:#EAF5EC;border-color:#B5D9BC}.kidrow.done span{color:var(--ok)}
+.kidrow.part{background:#FFF8E5;border-color:#E8D08A}.kidrow.part span{color:#8a6d00}
+.kidrow.na{background:#F1F1EE;color:#77736A}.kidrow.hold span{color:var(--err)}
+.kidrow.sel{outline:3px solid var(--navy)}
 .rr-missed{direction:rtl; font-family:'David Libre',serif; font-size:19px; line-height:1.9;}
 .rr-sign{display:flex; gap:30px; margin-top:22px; font-size:12.5px; color:var(--grey);}
 .rr-sign span{flex:1; border-top:1px solid #8A8578; padding-top:4px;}
@@ -388,7 +389,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
   <select id="classSel"><option value="">Select class…</option></select>
   <label>Student</label>
   <select id="studentSel"><option value="">Select student…</option></select>
-  <div id="g1List" style="display:none"></div>
+  <div id="kidList" style="display:none"></div>
   <label>Grade <span style="font-weight:400;color:var(--grey)">(from the roster)</span></label>
   <select id="gradeSel" disabled><option value="">Select a student first</option><option value="P1">Pre-1st</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
   <div class="notice" id="savedParts" style="display:none"></div>
@@ -1094,10 +1095,6 @@ function partsDone(name, w){
   const got = savedList(doneMap[name + "|" + w]);
   return got.length > 0 && partsWanted(name, w).every(p => got.includes(p));
 }
-function savedSummary(parts, want){
-  const got = savedList(parts), need = (want || ["1","A","B"]).filter(p=>!got.includes(p));
-  return "done: " + got.map(p=>p==="1"?"Word list":p).join(", ") + " · needs: " + need.map(p=>p==="1"?"Word list":p).join(", ");
-}
 function showSavedParts(){
   const nm = $("studentSel").value, w = $("windowSel").value, box = $("savedParts");
   const parts = nm && w ? doneMap[nm + "|" + w] : null;
@@ -1110,32 +1107,77 @@ function showSavedParts(){
                  : want.length < 3 ? "<br>That is everything this student needs for Winter (Passage A and Passage B only, no word list)."
                  : "<br>All three parts are saved. Starting again will replace the saved scores.");
 }
-/* First grade: who is finished in this window, and what is left (Levi, Dec 30, 2026) */
-function g1Status(name, w){
-  const want = (w === "Winter" ? G1_WINTER : G1_LEVELS).map(l => l.id), got = (diagMap[name + "|" + w] || []).map(x => String(x).charAt(0));
-  const left = want.filter(id => !got.includes(id));
-  return { cls: !left.length ? "done" : left.length < want.length ? "part" : "none",
-    txt: !left.length ? "✓ done" : left.length < want.length ? left.map(id => lvlName(id, w)).join(", ") + " left" : "not started" };
+/* Who is finished in this window and what is left, for every grade (Levi, Dec 30, 2026).
+   Goes by what each student has to take: in Winter that is the student's own plan, the same one the Winter Testing Lists use.
+   cls: done, part (started), none (not started), na (nothing to take), hold (needs the office). */
+const MSB = /^[678](\/[678])?(B\b| Mechina\b)/;
+function kidStatus(s, w){
+  const g = String(s.grade), out = (cls, txt) => ({ cls, txt });
+  const from = (want, got, say) => { const left = want.filter(x => !got.includes(x));
+    return !left.length ? out("done", "✓ done") : left.length < want.length ? out("part", say(left) + " left") : out("none", "not started"); };
+  const lvls = a => (a.length > 1 ? "Levels " : "Level ") + a.join(", ");
+  const diag = (diagMap[s.name + "|" + w] || []).map(x => String(x).charAt(0)), parts = savedList(doneMap[s.name + "|" + w]);
+  const flu = () => from(["1","A","B"], parts, a => a.map(x => PART_NAMES2[x]).join(", "));
+  if(g === "P1") return w === "Winter" ? from(["A"], diag, () => "") : out("na", "Winter only");
+  if(g === "1") return from((w === "Winter" ? G1_WINTER : G1_LEVELS).map(l => l.id), diag, a => a.map(id => lvlName(id, w)).join(", "));
+  if(g === "2"){
+    if(NOT_ASSESSED[s.name]) return out("na", "no test for now");
+    if(w !== "Winter") return from(RETEST_IDS, diag, lvls);
+    const st = retestStatus(s.name, RETEST_BASE);
+    if(st.state === "untested") return out("hold", "no Fall test, see office");
+    if(st.state === "complete") return out("done", "✓ done");
+    const todo = st.open.filter(x => x.status === "todo").map(x => x.id), again = st.open.filter(x => x.status === "again").map(x => x.id);
+    if(todo.length === st.levels.length) return out("none", "not started");
+    return out("part", [todo.length ? lvls(todo) + " left" : "", again.length ? "reteach and retest " + again.join(", ") : ""].filter(Boolean).join(" · "));
+  }
+  if(w === "Winter"){
+    if(hasPlan35(s)){
+      const st = status35(s.name, g);
+      if(st.state === "none") return out("na", "no Winter test");
+      if(st.state === "untested") return st.p.ms ? flu() : out("hold", "no Fall test, see office");
+      if(st.state === "complete") return out("done", "✓ done");
+      if(st.partsLeft.length + st.lvLeft.length === st.p.parts.length + st.p.levels.length) return out("none", "not started");
+      const allLv = st.lvLeft.length > 3 && st.lvLeft.length === st.p.levels.length;
+      return out("part", st.partsLeft.map(x => PART_NAMES2[x]).concat(st.lvLeft.length ? [allLv ? "Levels B to L" : lvls(st.lvLeft)] : []).join(", ") + " left");
+    }
+    if(MSB.test(s.section || "")) return out("na", "no Winter test");   /* no second round for middle school boys (Levi, Dec 30, 2026) */
+  }
+  return flu();
 }
-function renderG1List(){
-  const c = $("classSel").value, w = $("windowSel").value, box = $("g1List");
-  const kids = c && w ? (scopeRoster || []).filter(s => s.active && s.section === c && String(s.grade) === "1") : [];
-  box.style.display = kids.length ? "block" : "none";
-  const st = kids.map(s => g1Status(s.name, w)), done = st.filter(x => x.cls === "done").length;
-  box.innerHTML = !kids.length ? "" : `<div class="g1head">${w}: ${done} of ${kids.length} done${done < kids.length ? ", " + (kids.length - done) + " still to do" : " ✓"}</div><div class="g1grid">` +
-    kids.map((s,i) => `<button type="button" class="g1row ${st[i].cls}${s.name === $("studentSel").value ? " sel" : ""}" data-g1="${esc(s.name)}">${esc(s.name)}<span>${st[i].txt}</span></button>`).join("") + "</div>";
+function kidCounts(kids, w){
+  const c = { done:0, part:0, none:0, na:0, hold:0 };
+  kids.forEach(s => c[kidStatus(s, w).cls]++);
+  c.need = c.done + c.part + c.none; c.left = c.part + c.none;
+  return c;
 }
-$("g1List").addEventListener("click", e=>{
-  const b = e.target.closest("[data-g1]"); if(!b) return;
-  $("studentSel").value = b.dataset.g1; $("studentSel").dispatchEvent(new Event("change"));
+function renderKidList(){
+  const c = $("classSel").value, w = $("windowSel").value, box = $("kidList"), all = (scopeRoster || []).filter(s => s.active);
+  if(!w || !all.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  box.style.display = "block";
+  if(!c){   /* no class picked yet: one line per class, tap to open it */
+    const secs = [...new Set(all.map(s => s.section).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+    box.innerHTML = `<div class="kidhead">${w}: who is done in each class (tap a class to see the names)</div><div class="kidgrid">` + secs.map(x => {
+      const k = kidCounts(all.filter(s => s.section === x), w);
+      return `<button type="button" class="kidrow ${!k.need ? "na" : !k.left ? "done" : k.done || k.part ? "part" : "none"}" data-sec="${esc(x)}">${esc(x)}<span>${!k.need ? (k.hold ? "see office" : "no " + w + " test") : !k.left ? "✓ all " + k.need + " done" : k.done + " of " + k.need + " done"}</span></button>`;
+    }).join("") + "</div>";
+    return;
+  }
+  const kids = all.filter(s => s.section === c), k = kidCounts(kids, w);
+  box.innerHTML = `<div class="kidhead">${w}: ${k.need ? `${k.done} of ${k.need} done${k.left ? ", " + k.left + " still to do" : " ✓"}` : "nobody in this class is tested"}` +
+    (k.na && k.need ? ` · ${k.na} not tested` : "") + (k.hold ? ` · ${k.hold} to check with the office` : "") + `</div><div class="kidgrid">` +
+    kids.map(s => { const st = kidStatus(s, w); return `<button type="button" class="kidrow ${st.cls}${s.name === $("studentSel").value ? " sel" : ""}" data-kid="${esc(s.name)}">${esc(s.name)}<span>${st.txt}</span></button>`; }).join("") + "</div>";
+}
+$("kidList").addEventListener("click", e=>{
+  const b = e.target.closest("[data-kid],[data-sec]"); if(!b) return;
+  if(b.dataset.sec){ $("classSel").value = b.dataset.sec; $("classSel").dispatchEvent(new Event("change")); $("classSel").scrollIntoView({block:"start"}); return; }
+  $("studentSel").value = b.dataset.kid; $("studentSel").dispatchEvent(new Event("change"));
   $("beginDiagBtn").scrollIntoView({block:"center"});
 });
 function fillStudents(){
   const c = $("classSel").value, w = $("windowSel").value;
   const source = scopeRoster || [];
   const opts = !c ? "" : source.filter(s=>s.active && s.section===c).map(s=>{
-    const parts = doneMap[s.name + "|" + w];
-    const tag = String(s.grade) === "1" && w ? "  " + g1Status(s.name, w).txt.replace(/^(?!✓)/, "· ") : !parts ? "" : partsDone(s.name, w) ? "  ✓ done" : `  ✓ partial · ${savedSummary(parts, partsWanted(s.name, w))}`;
+    const tag = w ? "  " + kidStatus(s, w).txt.replace(/^(?!✓)/, "· ") : "";
     return `<option value="${esc(s.name)}">${esc(s.name)}${tag}</option>`;
   }).join("");
   $("studentSel").innerHTML = "<option value=''>" + (c ? "Select student…" : "Select a class first") + "</option>" + opts;
@@ -1148,7 +1190,7 @@ function onStudentChange(){
   updateGradeUI();
   checkReady();
   showSavedParts();
-  renderG1List();
+  renderKidList();
 }
 function updateGradeUI(){
   const gv = $("gradeSel").value, isG2 = isDecodingOnly(gv);
@@ -2866,7 +2908,7 @@ $("signOutBtn").addEventListener("click", ()=>{
   teacherName = null; teacherRoster = null; teacherResults = null; teacherSections = null;
   adminKey = null; adminLoaded = false; anlCache = null; activeResultsCache = null;
   roster = []; doneMap = {}; diagMap = {}; diagMissed = {}; diagDetail = {}; diagMeta = {}; flagsMap = {}; secOf = {};
-  $("gradeSel").value = ""; $("windowSel").value = ""; $("classSel").innerHTML = "<option value=''>Select class…</option>"; $("studentSel").innerHTML = "<option value=''>Select a class first</option>";
+  $("gradeSel").value = ""; $("windowSel").value = ""; $("classSel").innerHTML = "<option value=''>Select class…</option>"; $("studentSel").innerHTML = "<option value=''>Select a class first</option>"; $("kidList").innerHTML = ""; $("kidList").style.display = "none";
   $("siErr").hidden = true; siSetMode("teacher");
   show("scr-signin");
 });
