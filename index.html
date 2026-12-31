@@ -1123,6 +1123,16 @@ function setRoster(text, state){
   $("rosterStatus").textContent = text;
   $("siStatus").className = "si-status " + (state || "");
 }
+/* Sign-in menu: listed and shown by last name ("Alt, Rabbi Naftali"). Only the label changes; the option's value stays the exact name in the Teachers tab,
+   because sign-in and saved results match on it. "Rabbi A Einbinder / Siskin" is listed under Einbinder. */
+function teacherByLast(n){
+  const m = String(n).trim().match(/^((?:Rabbi|Morah|Mrs|Ms|Miss|Mr|Dr)\.?\s+)?(.*?)(\s*\/.*)?$/i);
+  const words = m[2].split(/\s+/), last = words.pop(), first = ((m[1] || "") + words.join(" ")).trim();
+  return {value:n, last, first:words.join(" "), label: last + (m[3] || "") + (first ? ", " + first : "")};
+}
+function teachersByLast(names){
+  return names.map(teacherByLast).sort((a,b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first) || a.label.length - b.label.length);
+}
 async function loadTeachers(){
   const sel = $("siTeacher");
   if(SCRIPT_URL.startsWith("PASTE")){ setRoster("No Sheet connected yet.", "err"); sel.innerHTML = "<option value=''>No Sheet connected</option>"; return; }
@@ -1130,7 +1140,7 @@ async function loadTeachers(){
     const r = await fetch(SCRIPT_URL + "?action=teachers");
     const j = await r.json();
     const names = j.teachers || [];
-    sel.innerHTML = "<option value=''>Select your name…</option>" + names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    sel.innerHTML = "<option value=''>Select your name…</option>" + teachersByLast(names).map(t=>`<option value="${esc(t.value)}">${esc(t.label)}</option>`).join("");
     try{ const saved = localStorage.getItem("kriahTeacher"); if(saved && names.indexOf(saved) !== -1) sel.value = saved; }catch(e){}
     setRoster(names.length ? "Ready. " + names.length + " teachers listed." : "No teachers found in the Teachers tab.", names.length ? "ok" : "err");
   }catch(e){
