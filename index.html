@@ -104,8 +104,16 @@ table.skills td.hot{background:var(--err-bg); color:var(--err); font-weight:700;
 .cmpline{position:absolute; top:-2px; bottom:-2px; width:0; border-left:2px dashed #C77F00;}
 .cmpl{display:flex; gap:2px; height:22px;} .cmpl div{color:#fff; font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; border-radius:3px;}
 .cmpkey{display:flex; gap:16px; flex-wrap:wrap; font-size:13px; margin-top:10px; align-items:center;} .cmpkey i{display:inline-block; width:14px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
+.cmphow{background:#fff; border:1px solid var(--line); border-top:4px solid var(--gold); border-radius:12px; padding:14px 18px 16px; margin-top:22px; font-size:14px; line-height:1.55;}
+.cmphow h3{font-family:'Montserrat',sans-serif; font-size:17px; margin:0; color:var(--navy);}
+.hstep{display:grid; grid-template-columns:30px 1fr; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); break-inside:avoid;} .hstep:last-child{border-bottom:none; padding-bottom:0;}
+.hstep > i{font-style:normal; width:28px; height:28px; border-radius:50%; background:var(--navy); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;}
+.hstep b.t{display:block; font-size:15px; color:var(--navy);}
+.hsum{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; font-weight:700;} .hsum span{background:#EEF3FB; border-radius:8px; padding:6px 12px; text-align:center;} .hsum span.r{background:var(--navy); color:#fff;} .hsum small{display:block; font-weight:400; font-size:12px;}
+.hdots{display:grid; grid-template-columns:repeat(10,minmax(0,30px)); gap:5px; margin:8px 0;} .hdots u{text-decoration:none; height:22px; border-radius:5px; background:#E3F1E8; color:#2E7D4F; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center;} .hdots u.x{background:#C0392B; color:#fff;}
+.hlines{width:100%; border-collapse:separate; border-spacing:2px; margin:6px 0 10px; font-size:13px; table-layout:fixed;} .hlines th{font-weight:700; text-align:left; font-size:12.5px;} .hlines td{color:#fff; font-weight:700; text-align:center; padding:6px 3px; border-radius:4px;} .hlines td small{display:block; font-weight:400; font-size:11.5px;}
 @media (max-width:640px){ .cmpr{grid-template-columns:1fr 104px;} .cmpr .nm{grid-column:1/-1;} }
-@media print{ #scr-cmp .btn-ghost, #scr-cmp .btn-primary, #scr-cmp .cmptabs{display:none !important;} #scr-cmp{-webkit-print-color-adjust:exact; print-color-adjust:exact;} }
+@media print{ .cmphow{break-before:page; margin-top:0;} #scr-cmp .btn-ghost, #scr-cmp .btn-primary, #scr-cmp .cmptabs{display:none !important;} #scr-cmp{-webkit-print-color-adjust:exact; print-color-adjust:exact;} }
 /* diagnostic */
 .lvlgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:14px;}
 .lvlcard{background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:14px; cursor:pointer;}
@@ -3200,6 +3208,28 @@ function cmpClasses(grades){
   });
   return Object.values(by).sort((a,b) => a.grade.localeCompare(b.grade) || a.section.localeCompare(b.section, undefined, {numeric:true}));
 }
+const CMP_COL = {E:"#2E7D4F", G:"#3B6FB6", S:"#8F7000", N:"#C0392B"};
+/* Plain explanation of the numbers, for anyone reading the page (Levi, Dec 30, 2026). The lines are read from L35 and W35, so it always matches the grading. */
+function cmpHowHTML(){
+  const ms = cmpState.band === "ms", gs = ms ? [MSG_RULE] : CMP_BANDS.el.grades, lab = g => ms ? "Grades 6–8" : "Grade " + g;
+  const step = (n, t, body) => `<div class="hstep"><i>${n}</i><div><b class="t">${t}</b>${body}</div></div>`;
+  const td = (l, t, sub) => `<td style="background:${CMP_COL[l]}">${t}${sub ? `<small>${sub}</small>` : ""}</td>`;
+  const speed = gs.map(g => { const L = L35[g]; return `<tr><th>${lab(g)}</th>${td("E", L.E + " or more")}${td("G", L.G + " up to " + L.E)}${td("S", L.S + " up to " + L.G)}${td("N", "under " + L.S)}</tr>`; }).join("");
+  const acc = gs.map(g => { const a = W35.goal[g], b = W35.gLine[g]; return `<tr><th>${lab(g)}</th>${td("E", a + "% or more", "1 mistake in " + Math.round(100/(100-a)) + " words, or fewer")}${td("G", b + "% up to " + a + "%")}${td("S", "75% up to " + b + "%")}${td("N", "under 75%", "more than 1 in 4 wrong")}</tr>`; }).join("");
+  const head = a => `<tr><th></th>${a.map(x => `<th style="text-align:center">${x}</th>`).join("")}</tr>`;
+  /* the example is worked out by the same rule as the real letters */
+  const eg = ms ? { g:MSG_RULE, who:"A 7th grader", wpm:40, acc:90 } : { g:"4", who:"A 4th grader", wpm:21, acc:80 };
+  const ec = calc35(eg.g, { wcpmA:eg.wpm, wcpmB:eg.wpm, wordsA:100, wordsB:100, errA:100-eg.acc, errB:100-eg.acc });
+  return `<div class="cmphow" id="cmpHow"><h3>How we got these numbers</h3>` +
+    step(1, "Each student reads two short passages out loud", `One minute each: Passage A has familiar words and Passage B has less familiar words. The teacher marks every mistake. Only these two passages count here. The word list does not.`) +
+    step(2, "Speed: how many words they read correctly in a minute", `<div class="hsum"><span>12<small>Passage A</small></span>+<span>20<small>Passage B</small></span>÷ 2 =<span class="r">16<small>the student's speed</small></span></div>The class number is the average of all the students' speeds.`) +
+    step(3, "Accuracy: out of the words they read, how many were right", `<div class="hdots">${"<u>✓</u>".repeat(19)}<u class="x">✗</u></div>1 mistake in 20 words is 95%. Both passages are counted together. The class number is the average of all the students' percentages.`) +
+    step(4, "Letter: speed sets it, and mistakes can only lower it", `<table class="hlines"><tr><th colspan="5">First, speed gives the starting letter (words correct in a minute)</th></tr>${head(["E","G","S","N"])}${speed}</table>
+      <table class="hlines"><tr><th colspan="5">Then, accuracy checks it (words read correctly)</th></tr>${head(["keeps its letter","G at most","S at most","N"])}${acc}</table>
+      <b>Example:</b> ${eg.who} reads ${eg.wpm} words correctly in a minute, which starts at ${ec.speedL}. But only ${eg.acc}% of the words were right, so the letter can be no higher than ${ec.accCap}. The letter is <b>${ec.letter}</b>.`) +
+    step(5, "Where the lines come from", `<b>Speed:</b> our own students. ${ms ? "Middle school uses our 5th grade lines, set from" : "They were set from"} Emek's Fall 2026 results and stay the same all year.<br><b>Accuracy:</b> built on MaDYK, a Hebrew reading test used in many Jewish day schools. MaDYK's goal at the start of 3rd grade is 95%. MaDYK stops at 3rd grade, so we go up one point a grade: 96% in 4th and 97% in 5th.${ms ? " Middle school uses the 5th grade goal, 97%." : ""} The 75% line is Emek's own.`) +
+    `</div>`;
+}
 function renderCmp(){
   const B = CMP_BANDS[cmpState.band], v = cmpState.view, cls = cmpClasses(B.grades);
   const btn = (k, val, t) => `<button type="button" data-k="${k}" data-v="${val}" aria-pressed="${cmpState[k] === val}">${t}</button>`;
@@ -3246,9 +3276,10 @@ function renderCmp(){
   }
   const slips = cls.flatMap(c => c.kids.flatMap(k => k.slips)).filter(x => v === "growth" || x.w === "Fall").map(x => esc(x.t));
   if(slips.length) h += `<div class="notice"><b>Left out until the passage is redone:</b> ${slips.join("; ")}. The timer stopped after a few seconds, so the speed isn't real.</div>`;
-  $("cmpBody").innerHTML = h;
+  $("cmpBody").innerHTML = `<button type="button" class="btn-ghost" id="cmpHowBtn">How did we get these numbers? ↓</button>` + h + cmpHowHTML();
 }
 $("cmpTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-k]"); if(!b) return; cmpState[b.dataset.k] = b.dataset.v; renderCmp(); });
+$("cmpBody").addEventListener("click", e=>{ if(e.target.closest("#cmpHowBtn")) $("cmpHow").scrollIntoView({behavior:"smooth", block:"start"}); });
 $("cmpBack").addEventListener("click", ()=>{ if(cmpCtl) cmpCtl.abort(); show("scr-setup"); });
 $("cmpPrint").addEventListener("click", ()=>window.print());
 $("cmpBtn").addEventListener("click", async ()=>{
