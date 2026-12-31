@@ -98,7 +98,7 @@ table.skills td.hot{background:var(--err-bg); color:var(--err); font-weight:700;
 .lvlcard .lscore.good{color:var(--ok);} .lvlcard .lscore.mid{color:#8a6d00;} .lvlcard .lscore.low{color:var(--err);}
 .savedBanner{border-left-color:var(--ok); background:#EAF5EE; font-weight:600;}
 .kq{position:relative; display:inline-block; line-height:1.15;}
-.kq::after{content:''; position:absolute; left:50%; transform:translateX(-50%); bottom:-.12em; width:.22em; height:.15em; background:linear-gradient(#111,#111) top/100% .035em no-repeat, linear-gradient(#111,#111) center bottom/.035em 100% no-repeat;}
+.kq::after{content:''; position:absolute; left:50%; transform:translateX(-50%); bottom:-.12em; width:.22em; height:.15em; background:linear-gradient(currentColor,currentColor) top/100% .035em no-repeat, linear-gradient(currentColor,currentColor) center bottom/.035em 100% no-repeat;}
 .diagbig{direction:rtl; font-family:'David Libre',serif; font-size:96px; text-align:center; background:#fff; border:1.5px solid var(--line); border-radius:16px; padding:50px 20px; margin-top:16px; min-height:220px; display:flex; align-items:center; justify-content:center;}
 .diagmeta{display:flex; justify-content:space-between; align-items:baseline; margin-top:14px; font-size:14px; color:var(--grey);}
 .diagbtns{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px;}
@@ -213,26 +213,27 @@ table.rr-table td.c{text-align:center;}
 .nsb{flex:1;height:64px;font-size:20px;font-weight:800;border-radius:14px;border:3px solid var(--line);background:#fff;cursor:pointer;color:var(--navy);font-family:'Nunito Sans',sans-serif}
 .nsb.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B}
 .nslbl{font-size:13px;font-weight:700;color:var(--grey);margin-top:12px}
-.mkrow{display:flex;flex-direction:row-reverse;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0}
-.mkc{display:flex;flex-direction:column;align-items:center;gap:6px}
-.mkl{font-family:'David Libre',serif;font-size:56px;line-height:1.25;min-width:64px;padding:2px 10px;border:2.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;color:var(--navy)}
-.mkv{font-size:14px;font-weight:700;min-width:64px;padding:6px 8px;border:2.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;color:var(--navy);font-family:'Nunito Sans',sans-serif}
-.mkv b{font-family:'David Libre',serif;font-size:24px;font-weight:400;display:block;line-height:1.1}
-.mkl.on,.mkv.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B}
-.mkl.off,.mkv.off{visibility:hidden;pointer-events:none}
-.mkt{font-size:12.5px;white-space:nowrap}
-.mkl.sk,.mkv.sk{border-color:#C9A227;box-shadow:0 0 0 3px #F3E3A6}
-.mkl.sk.on,.mkv.sk.on{border-color:#C0392B;background:#FBEAE8;color:#C0392B;box-shadow:0 0 0 3px #F6C9C3}
-.mkl.dim,.mkv.dim{opacity:.28;pointer-events:none;border-style:dashed}
-.mkl.oth.on,.mkv.oth.on{border-color:#2F6FB3;background:#E8F0FA;color:#2F6FB3;box-shadow:none}
-.mkc .sktag{font:800 10.5px 'Nunito Sans',sans-serif;color:#9A7B12;letter-spacing:.06em;text-transform:uppercase;height:13px}
-.verdict{border-radius:10px;padding:10px 14px;font-weight:700;font-size:14.5px;margin:4px 0 10px}
+.diagbig.touch{padding:14px 6px;min-height:300px;gap:4px;line-height:1;--f:min(112px,calc((min(100vw,860px) - 60px)/(var(--n)*.62)));--m:min(52px,calc((min(100vw,860px) - 60px)/var(--n) - 4px))}
+.tc{position:relative;display:flex;flex-direction:column;align-items:center;min-width:var(--m)}
+.tc .face{font-size:var(--f);line-height:1;height:1.72em;padding-top:.4em;pointer-events:none;position:relative;z-index:1;white-space:pre}
+.tc.gold .face{color:#9A7B12}
+.tz{position:absolute;left:0;right:0;border:2px dashed #C6CFDF;background:transparent;padding:0;border-radius:9px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tz.lt{top:calc(var(--f)*.65);height:calc(var(--f)*.56)}
+.tz.lo{top:calc(var(--f)*1.23);height:max(44px,calc(var(--f)*.46))}
+.tz.up{bottom:calc(100% - var(--f)*.63);height:max(40px,calc(var(--f)*.42))}
+.tz.solo{top:calc(var(--f)*.55);height:calc(var(--f)*1.1)}
+.tz.sk{border-color:#C9A227}
+.tz.on{border:3px solid var(--err);background:#FBEAE8}
+.tz.on.oth{border-color:#2F6FB3;background:#E8F0FA}
+.verdict{border-radius:10px;padding:9px 14px;font-weight:700;font-size:15px;margin:12px 0 0;min-height:64px;display:flex;align-items:center}
+.verdict bdi{font:700 24px/1 'David Libre',serif}
+#diagBtns.one{grid-template-columns:1fr}
+#diagNext{background:var(--navy);color:#fff;font-size:19px;padding:18px}
 .verdict.miss{background:#FBEAE8;color:#A8322A;border:1.5px solid #E7B3AD}
 .verdict.ok{background:#E8F0FA;color:#2F5F96;border:1.5px solid #B8CCE6}
 .verdict.none{background:#fff;color:#777;border:1.5px dashed #ccc;font-weight:600}
-.skl{color:#9A7B12;text-decoration:underline;text-decoration-color:#C9A227;text-decoration-thickness:5px;text-underline-offset:14px}
+
 .skhint{text-align:center;font-size:14px;color:#6b5a1a;margin-top:8px;font-weight:700}
-#diagMarkNext.wait{opacity:.45}
 .rr-missed{direction:rtl; font-family:'David Libre',serif; font-size:19px; line-height:1.9;}
 .rr-sign{display:flex; gap:30px; margin-top:22px; font-size:12.5px; color:var(--grey);}
 .rr-sign span{flex:1; border-top:1px solid #8A8578; padding-top:4px;}
@@ -522,7 +523,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
 <!-- ============ DIAGNOSTIC: LEVEL PICKER ============ -->
 <section class="screen" id="scr-levels">
   <h2 class="step" id="levelsTitle"><span id="levelsTitleText">Decoding Diagnostic · choose a level</span> <span class="hint" id="diagWho"></span></h2>
-  <div class="notice" id="levelsHelp">Untimed. Show each item; tap Correct or Incorrect (keyboard: C / X). Assess only the levels you need; then Finish and Save.</div>
+  <div class="notice" id="levelsHelp">Untimed. For each word, tap Correct, or touch the letter or vowel that was missed and tap Next (keyboard: C, Enter). Assess only the levels you need; then Finish and Save.</div>
   <div class="lvlgrid" id="lvlGrid"></div>
   <div id="g1Panel" style="display:none"></div>
 
@@ -550,11 +551,13 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
 <section class="screen" id="scr-diag">
   <h2 class="step" id="diagLvlTitle">Level A</h2>
   <div class="diagbig" id="diagItem"></div>
-  <div class="skhint" id="diagSkHint" style="display:none">Listen for the gold part only. Other slips on this level don't count.</div>
+  <div class="skhint" id="diagSkHint" style="display:none">Gold is this level's skill. Only a mistake there counts as a miss.</div>
   <div class="diagmeta"><span id="diagLabel"></span><span id="diagProg"></span></div>
+  <div class="verdict none" id="diagVerdict" aria-live="polite"></div>
   <div class="diagbtns" id="diagBtns">
     <button class="btn-wrong" id="diagWrong">✗ Incorrect (X)</button>
     <button class="btn-correct" id="diagRight">✓ Correct (C)</button>
+    <button id="diagNext" style="display:none">Next →</button>
   </div>
   <div id="diagNS" style="display:none">
     <button class="btn-correct nsbig" id="diagNSok">✓ Name and sound both correct (C)</button>
@@ -562,13 +565,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
     <div class="nsrow"><button class="nsb" data-k="N">✗ Name</button><button class="nsb" data-k="S">✗ Sound</button></div>
     <button class="btn-wrong nsbig" id="diagNSnext" style="opacity:.45">Next →</button>
   </div>
-  <div id="diagMark" style="display:none">
-    <div class="notice" id="diagMarkNote">Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.</div>
-    <div class="mkrow" id="diagMarkRow"></div>
-    <div class="verdict none" id="diagVerdict" style="display:none"></div>
-    <div class="diagbtns"><button class="btn-correct" id="diagMarkNext" style="width:100%">Next →</button></div>
-    <button class="btn-ghost" id="diagSkillOk" style="display:none">← Back to the word</button>
-  </div>
+  <button class="btn-ghost" id="diagPrev" style="display:none">← Back to the last word</button>
   <button class="btn-ghost" id="diagBack">← Back to levels (discard this level)</button>
 </section>
 
@@ -1590,7 +1587,7 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   $("diagWho").textContent = S.name + " · " + gradeTxt(S.grade) + " · " + S.window;
   $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? (S.window === "Winter" ? "First Grade Reading Readiness · choose a section" : "First Grade Assessment · choose a part") : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
   if(S.grade === "P1") $("levelsHelp").textContent = "Untimed. Tap Level A. For each letter, ask for the name and the sound. If both are right, tap the green button. If not, tap what was missed (Name, Sound or both), then Next. Then Finish and Save.";
-  if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct or Incorrect. If it was incorrect, tap the exact letter or vowel that was missed, then Next. Then Finish and Save.";
+  if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct, or touch the exact letter or vowel that was missed and tap Next. Then Finish and Save.";
   DG.done = {}; diagUnsaved(); loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
   refreshPriorLevels();
 });
@@ -1728,10 +1725,6 @@ function skillIdx(lvl, cl, label){
    These words get a Cholam box on the letter that carries it (index into the word's letters). */
 const DD_CHOLAM = { "\u05EA\u05B4\u05BC\u05D2\u05E9\u05C1":1, "\u05DC\u05B8\u05E9\u05C2\u05D1\u05B7\u05E2":1, "\u05D9\u05B4\u05D8\u05E9\u05C1":1, "\u05D7\u05B7\u05E9\u05C2\u05DA\u05B0":1 };
 function wordClusters(word){ const cl = hebClusters(word), i = DD_CHOLAM[word]; if(i != null && cl[i] && !cl[i].vow) cl[i].vow = "Cholam"; return cl; }
-function skillWordHTML(word, idx){
-  const cl = hebClusters(word);
-  return cl.map((c,i)=>{ const t = esc((c.base ? c.lt : "") + c.vt); return idx.includes(i) ? `<span class="skl">${t}</span>` : t; }).join("");
-}
 function parseDiagDetail(str){
   const out = {};
   String(str||"").split("|").forEach(seg=>{
@@ -1918,19 +1911,39 @@ $("diagRecordBtn").addEventListener("click", ()=>{
 });
 $("diagWorksheetBtn").addEventListener("click", ()=>worksheetFromRows(S.name + " · " + gradeTxt(S.grade) + " · " + S.window, diagRowsFromSession(), "scr-levels"));
 function kqFix(w){ w=esc(w); return w.replace(/\ufb3a\u05b8?/g,'<span class="kq">\ufb3a</span>'); }
+/* One screen per word: tap Correct, or touch the missed letter or vowel on the word itself, then Next. */
 function renderDiagItem(){
-  DG.marking = false; $("diagMark").style.display = "none";
+  const word = DG.cur.items[DG.idx], label = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
   DG.ns = DG.cur.id === "1" || S.grade === "P1";
+  DG.sel = new Set(); DG.shownAt = Date.now();
   $("diagBtns").style.display = DG.ns ? "none" : ""; $("diagNS").style.display = DG.ns ? "block" : "none";
-  if(DG.ns){ DG.nsSel = new Set(); document.querySelectorAll("#diagNS .nsb").forEach(b=>b.classList.remove("on")); $("diagNSnext").style.opacity = ".45"; }
-  const skW = DG.ns ? null : skillIdx(DG.cur.id, wordClusters(DG.cur.items[DG.idx]), DG.cur.labels && DG.cur.labels[DG.idx]);
-  $("diagItem").innerHTML = skW ? skillWordHTML(DG.cur.items[DG.idx], skW) : kqFix(DG.ns ? pdot(DG.cur.items[DG.idx]) : DG.cur.items[DG.idx]);
-  $("diagSkHint").style.display = skW ? "block" : "none";
-  $("diagLabel").textContent = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
+  $("diagVerdict").style.display = DG.ns ? "none" : "";
+  $("diagItem").classList.toggle("touch", !DG.ns);
+  if(DG.ns){
+    DG.nsSel = new Set(); document.querySelectorAll("#diagNS .nsb").forEach(b=>b.classList.remove("on")); $("diagNSnext").style.opacity = ".45";
+    DG.sk = null; $("diagItem").innerHTML = kqFix(pdot(word));
+  } else {
+    DG.cl = wordClusters(word); DG.sk = skillIdx(DG.cur.id, DG.cl, label);
+    drawTouchWord();
+  }
+  $("diagSkHint").style.display = DG.sk ? "block" : "none";
+  $("diagPrev").style.display = !DG.ns && DG.idx ? "block" : "none";
+  $("diagLabel").textContent = label;
   $("diagProg").textContent = (DG.idx+1) + " / " + DG.cur.items.length;
 }
+/* Each letter has a touch box on the letter and one where its vowel sits (cholam above, the rest below). */
+function drawTouchWord(){
+  const box = $("diagItem"); box.style.setProperty("--n", Math.max(DG.cl.length, 1));
+  const zone = (i, t, pos, name)=>{ const k = i + ":" + t, on = DG.sel.has(k);
+    return `<button class="tz ${pos}${DG.sk ? (selOnSkill(k) ? " sk" : " oth") : ""}${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" aria-label="${esc(name)}"></button>`; };
+  box.innerHTML = DG.cl.map((c,i)=>`<div class="tc${DG.sk && DG.sk.includes(i) ? " gold" : ""}">` +
+    (c.base ? zone(i, "L", "lt", "letter " + c.letter) : "") +
+    (c.vow ? zone(i, "V", !c.base ? "solo" : c.vow === "Cholam" ? "up" : "lo", "vowel " + vname(c.vow)) : "") +
+    `<span class="face">${kqFix((c.base ? c.lt : "\u25CC") + c.vt)}</span></div>`).join("");
+  diagVerdict();
+}
 function diagAdvance(ok, toks){
-  DG.answers.push(ok); DG.toks.push(toks || []);
+  DG.answers.push(ok); DG.toks.push(toks || []); (DG.sels = DG.sels || [])[DG.idx] = DG.sel;
   DG.idx++;
   if(DG.idx >= DG.cur.items.length){
     const missed = DG.cur.items.filter((_,i)=>!DG.answers[i]);
@@ -1941,38 +1954,22 @@ function diagAdvance(ok, toks){
     renderLevels(); show("scr-levels");
   } else renderDiagItem();
 }
-function startMarking(){
-  const cl = wordClusters(DG.cur.items[DG.idx]);
-  DG.cl = cl; DG.sel = new Set(); DG.marking = true;
-  DG.sk = skillIdx(DG.cur.id, cl, DG.cur.labels && DG.cur.labels[DG.idx]);
-  $("diagBtns").style.display = "none"; $("diagMark").style.display = "block";
-  $("diagMarkNote").innerHTML = DG.sk
-    ? "Tap every letter or vowel the child got wrong. <b>Gold = this level's skill.</b> A mistake in the gold part counts as a miss; a mistake anywhere else is saved as a note and does not count."
-    : "Tap the <b>letter</b> and/or the <b>vowel</b> the child got wrong (optional), then Next.";
-  diagVerdict();
-  $("diagSkillOk").style.display = DG.sk ? "block" : "none";
-  $("diagMarkNext").classList.toggle("wait", !!DG.sk);
-  $("diagMarkRow").innerHTML = cl.map((c,i)=>{
-    const hasL = !!c.base, hasV = !!c.vow;
-    const lt = c.base ? c.lt : "";
-    const vt = c.vt ? "\u25CC" + c.vt : "";
-    const x = DG.sk ? (DG.sk.includes(i) ? " sk" : " oth") : "";
-    const xv = DG.sk && SKILL_LETTERS_ONLY.includes(DG.cur.id) ? " oth" : x;
-    return `<div class="mkc">${DG.sk ? `<span class="sktag">${DG.sk.includes(i) ? "skill" : ""}</span>` : ""}<button class="mkl${hasL?"":" off"}${x}" data-i="${i}" data-t="L">${hasL?esc(lt):"&nbsp;"}</button><button class="mkv${hasV?"":" off"}${xv}" data-i="${i}" data-t="V">${vt?`<b>${esc(vt)}</b>`:""}<span class="mkt">${hasV?esc(vname(c.vow)):"&nbsp;"}</span></button></div>`;
-  }).join("");
-}
 /* Is a tapped part on the level's skill? (Level E: only letters are the skill.) */
 function selOnSkill(k){ const [i,t] = k.split(":"); return DG.sk && DG.sk.includes(+i) && !(t === "V" && SKILL_LETTERS_ONLY.includes(DG.cur.id)); }
 function diagVerdict(){
-  const v = $("diagVerdict"); if(!DG.sk){ v.style.display = "none"; return; }
-  v.style.display = "block";
-  const on = [...DG.sel].some(selOnSkill), off = [...DG.sel].some(k=>!selOnSkill(k));
-  if(!DG.sel.size){ v.className = "verdict none"; v.textContent = "Tap what was wrong to continue."; }
-  else if(on){ v.className = "verdict miss"; v.textContent = "✗ Mistake on the skill: counts as a miss for " + lvlName(DG.cur.id) + "." + (off ? " The other slip is saved as a note." : ""); }
-  else { v.className = "verdict ok"; v.textContent = "✓ Skill read correctly: counts as right for " + lvlName(DG.cur.id) + ". The other slip is saved as a note, so you'll still see it."; }
+  const v = $("diagVerdict"), ks = [...DG.sel], on = ks.filter(k=>!DG.sk || selOnSkill(k)), off = ks.filter(k=>!on.includes(k)), lvl = lvlName(DG.cur.id, S.window);
+  const names = a => a.map(k=>{ const [i,t] = k.split(":"), c = DG.cl[+i]; return t === "L" ? `letter <bdi>${esc(c.letter)}</bdi>` : "vowel " + esc(vname(c.vow)); }).join(", ");
+  v.className = "verdict " + (on.length ? "miss" : off.length ? "ok" : "none");
+  v.innerHTML = "<span>" + (on.length ? `Missed: ${names(on)}. Counts as a miss for ${lvl}.` + (off.length ? ` Also noted: ${names(off)}.` : "")
+    : off.length ? `Noted: ${names(off)}. The gold part was right, so it still counts as correct for ${lvl}.`
+    : DG.sk ? "Read it right? Tap Correct. If not, touch what was missed." : "Read it right? Tap Correct. If not, touch what was missed, or tap Incorrect.") + "</span>";
+  $("diagNext").style.display = ks.length ? "" : "none";
+  $("diagRight").style.display = ks.length ? "none" : "";
+  $("diagWrong").style.display = ks.length || DG.sk ? "none" : "";
+  $("diagBtns").classList.toggle("one", !!(ks.length || DG.sk));
 }
 function finishMarking(){
-  if(DG.sk && !DG.sel.size) return;
+  if(!DG.sel.size) return;
   const on = [], off = [];
   DG.sel.forEach(k=>{
     const [i,t] = k.split(":"); const c = DG.cl[+i];
@@ -1985,7 +1982,24 @@ function finishMarking(){
   if(DG.sk && !on.length){ diagAdvance(true, []); return; }
   diagAdvance(false, on);
 }
-function diagMark(ok){ if(ok) diagAdvance(true, []); else if(DG.ns) return; else startMarking(); }
+/* A fast double tap must not answer the next word too. */
+function diagTooSoon(){ return Date.now() - DG.shownAt < 350; }
+function diagMark(ok){
+  if(diagTooSoon() || DG.ns && !ok) return;
+  if(DG.ns){ diagAdvance(true, []); return; }
+  if(DG.sel.size) return;
+  if(ok){ diagAdvance(true, []); return; }
+  if(DG.sk) return; /* skill levels: touch the missed part instead */
+  const z = document.querySelectorAll("#diagItem .tz");
+  if(z.length === 1){ DG.sel.add(z[0].dataset.k); finishMarking(); } else diagAdvance(false, []);
+}
+function diagPrev(){
+  if(DG.ns || !DG.idx) return;
+  DG.idx--; DG.answers.pop(); DG.toks.pop();
+  if(DG.other) delete DG.other[DG.cur.items[DG.idx]];
+  const was = DG.sels && DG.sels[DG.idx];
+  renderDiagItem(); if(was){ DG.sel = new Set(was); drawTouchWord(); }
+}
 document.querySelectorAll("#diagNS .nsb").forEach(b=>b.addEventListener("click", ()=>{
   const k = b.dataset.k;
   if(DG.nsSel.has(k)){ DG.nsSel.delete(k); b.classList.remove("on"); } else { DG.nsSel.add(k); b.classList.add("on"); }
@@ -1993,20 +2007,20 @@ document.querySelectorAll("#diagNS .nsb").forEach(b=>b.addEventListener("click",
 }));
 $("diagNSok").addEventListener("click", ()=>diagAdvance(true, []));
 $("diagNSnext").addEventListener("click", ()=>{ if(DG.nsSel.size) diagAdvance(false, ["N","S"].filter(k=>DG.nsSel.has(k))); });
-$("diagMarkRow").addEventListener("click", e=>{
-  const b = e.target.closest("button"); if(!b || b.classList.contains("off")) return;
-  const k = b.dataset.i + ":" + b.dataset.t;
-  if(DG.sel.has(k)){ DG.sel.delete(k); b.classList.remove("on"); } else { DG.sel.add(k); b.classList.add("on"); }
-  if(DG.sk){ $("diagMarkNext").classList.toggle("wait", !DG.sel.size); diagVerdict(); }
+$("diagItem").addEventListener("click", e=>{
+  const b = e.target.closest(".tz"); if(!b || DG.ns) return;
+  const k = b.dataset.k; if(DG.sel.has(k)) DG.sel.delete(k); else DG.sel.add(k);
+  drawTouchWord();
+  const f = document.querySelector(`#diagItem [data-k="${k}"]`); if(f) f.focus({preventScroll:true});
 });
-$("diagSkillOk").addEventListener("click", renderDiagItem);
-$("diagMarkNext").addEventListener("click", finishMarking);
+$("diagNext").addEventListener("click", ()=>{ if(!diagTooSoon()) finishMarking(); });
+$("diagPrev").addEventListener("click", diagPrev);
 $("diagRight").addEventListener("click", ()=>diagMark(true));
 $("diagWrong").addEventListener("click", ()=>diagMark(false));
 $("diagBack").addEventListener("click", ()=>show("scr-levels"));
 document.addEventListener("keydown", e=>{
   if(!$("scr-diag").classList.contains("active")) return;
-  if(DG.marking){ if(e.key==="Enter"||e.key==="ArrowRight"||e.key===" "){ e.preventDefault(); finishMarking(); } return; }
+  if(!DG.ns && DG.sel.size){ if((e.key==="Enter" && !e.target.closest("button")) || e.key==="ArrowRight"){ e.preventDefault(); if(!diagTooSoon()) finishMarking(); } return; }
   if(e.key==="c"||e.key==="C"||e.key==="ArrowRight") diagMark(true);
   if(DG.ns){
     if(e.key==="n"||e.key==="N") $("diagNS").querySelector('[data-k="N"]').click();
