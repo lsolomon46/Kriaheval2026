@@ -88,6 +88,24 @@ table.skills td.hot{background:var(--err-bg); color:var(--err); font-weight:700;
 .hrow .htrack{flex:1; background:#EEE9DC; border-radius:6px; height:20px;}
 .hrow .hfill{background:var(--navy); height:100%; border-radius:6px; min-width:2px;}
 .hrow .hn{width:34px; font-size:13px; color:var(--grey);}
+/* class comparison */
+.cmptabs{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+.cmptabs button{background:#fff; color:var(--navy); border:1.5px solid var(--line); font-size:14.5px; padding:10px 16px;}
+.cmptabs button[aria-pressed=true]{background:var(--navy); color:#fff; border-color:var(--navy);}
+.cmpg{background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px 14px; margin-top:12px; break-inside:avoid;}
+.cmpg h3{font-family:'Montserrat',sans-serif; font-size:15px; margin:0 0 8px; color:var(--navy);}
+.cmpr{display:grid; grid-template-columns:200px 1fr 150px; gap:12px; align-items:center; padding:5px 0;}
+.cmpr .nm{font-size:14px; font-weight:700; line-height:1.25;} .cmpr .nm small{display:block; font-weight:400; font-size:12px; color:#5B6578;}
+.cmpr .vl{font-size:14px; font-weight:700; line-height:1.3;} .cmpr .vl small{display:block; font-weight:400; font-size:12px; color:#5B6578;}
+.cmpr.all{border-bottom:1px solid var(--line); padding-bottom:9px; margin-bottom:4px;}
+.cmpt{position:relative; padding:3px 0;}
+.cmpb{height:16px; background:var(--navy); border-radius:0 4px 4px 0; min-width:2px;} .cmpb.f{background:#9DBCE8;} .cmpb + .cmpb{margin-top:2px;}
+.cmpr.all .cmpb:not(.f){background:#5B6578;}
+.cmpline{position:absolute; top:-2px; bottom:-2px; width:0; border-left:2px dashed #C77F00;}
+.cmpl{display:flex; gap:2px; height:22px;} .cmpl div{color:#fff; font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; border-radius:3px;}
+.cmpkey{display:flex; gap:16px; flex-wrap:wrap; font-size:13px; margin-top:10px; align-items:center;} .cmpkey i{display:inline-block; width:14px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
+@media (max-width:640px){ .cmpr{grid-template-columns:1fr 104px;} .cmpr .nm{grid-column:1/-1;} }
+@media print{ #scr-cmp .btn-ghost, #scr-cmp .btn-primary, #scr-cmp .cmptabs{display:none !important;} #scr-cmp{-webkit-print-color-adjust:exact; print-color-adjust:exact;} }
 /* diagnostic */
 .lvlgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:14px;}
 .lvlcard{background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:14px; cursor:pointer;}
@@ -416,6 +434,7 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
   <button class="btn-primary" id="w68Btn" style="display:none; background:#fff; color:var(--navy); border:2px solid var(--navy)">Grades 6–8 Girls Winter Testing List →</button>
   <button class="btn-ghost" id="myClassBtn">My Class Dashboard →</button>
   <button class="btn-ghost" id="anlBtn">View Analytics (admin) →</button>
+  <button class="btn-ghost" id="cmpBtn">Compare Classes (admin) →</button>
 </section>
 
 
@@ -509,6 +528,15 @@ try{ if(sessionStorage.getItem("kriahResume")) document.body.className = "return
   <div style="font-size:12.5px; color:var(--grey); margin-top:6px; line-height:1.6">Bar = average percent correct on each level, across the students assessed on that level. The number shows how many students were assessed.</div>
   <div class="notice" id="anlNote" style="display:none"></div>
   <button class="btn-ghost" id="anlBack">← Back to setup</button>
+</section>
+
+<!-- ============ COMPARE CLASSES ============ -->
+<section class="screen" id="scr-cmp">
+  <h2 class="step">Compare Classes <span class="hint" id="cmpHint"></span></h2>
+  <div class="cmptabs" id="cmpTabs"></div>
+  <div id="cmpBody"></div>
+  <button class="btn-primary" id="cmpPrint">Print / Save as PDF</button>
+  <button class="btn-ghost" id="cmpBack">← Back to setup</button>
 </section>
 
 <!-- ============ CLASS DASHBOARD ============ -->
@@ -2834,7 +2862,7 @@ function enterAsTeacher(){
   scopeRoster = teacherRoster.filter(s => s.active);
   $("signedInAs").textContent = "Signed in: " + teacherName + " · " + teacherSections.join(", ");
   $("dashBtn").style.display = "none";
-  $("anlBtn").style.display = "none";
+  $("anlBtn").style.display = "none"; $("cmpBtn").style.display = "none";
   $("myClassBtn").style.display = "block";
   $("myClassBtn").textContent = "My Class Dashboard →";
   $("examiner").value = ""; $("examinerBox").style.display = "none"; $("examinerToggle").style.display = "block";
@@ -2849,7 +2877,7 @@ function enterAsAdmin(){
   scopeRoster = roster;
   $("signedInAs").textContent = "Signed in: Admin / Proctor (full school access)";
   $("dashBtn").style.display = "block";
-  $("anlBtn").style.display = "block";
+  $("anlBtn").style.display = "block"; $("cmpBtn").style.display = "block";
   $("myClassBtn").style.display = "none";
   applyWindows(null);
   fillClasses();
@@ -3139,6 +3167,84 @@ $("anlBtn").addEventListener("click", async ()=>{
   show("scr-anl");
   if(SCRIPT_URL.startsWith("PASTE")){ $("anlNote").style.display="block"; $("anlNote").textContent="Not connected to a Sheet, so there is no data to analyze yet."; }
   renderAnl();
+});
+
+/* ============ COMPARE CLASSES (admin) ============
+   Class averages side by side, for the office (Levi, Dec 30, 2026). Only students with both passages count.
+   Mixed classes are split by grade. Growth uses only students tested both times: Winter is mostly a retest of the
+   students who needed it, so a plain Winter class average would be a different group of children than Fall. */
+const cmpState = { band:"ms", view:"speed" };
+const CMP_BANDS = { ms:{ label:"Middle school", grades:["6","7","8"] }, el:{ label:"Grades 3–5", grades:["3","4","5"] } };
+const CMP_VIEWS = { speed:"Speed", acc:"Accuracy", letter:"Letters", growth:"Growth: Fall to Winter" };
+const CMP_MIN = 5;   /* fewer students than this is too few to judge a class by */
+const cmpLine = g => is35(g) ? String(g) : MSG_RULE;      /* middle school is measured on the 5th grade lines */
+const cmpAvg = a => a.length ? a.reduce((x,y)=>x+y,0) / a.length : null;
+const cmp1 = v => (Math.round(v*10)/10).toFixed(1);
+/* One entry per class and grade: every active student, with their Fall and Winter scores where both passages were read. */
+function cmpClasses(grades){
+  const by = {}, last = {};
+  (anlCache||[]).forEach(r => { last[r.name + "|" + r.window] = r; });
+  const score = (s, w) => { const c = calc35(cmpLine(s.grade), last[s.name + "|" + w]); return c && c.nPass === 2 ? c : null; };
+  (roster||[]).filter(s => s.active && s.section && grades.includes(String(s.grade))).forEach(s => {
+    const k = s.grade + "|" + s.section;
+    (by[k] = by[k] || { grade:String(s.grade), section:s.section, kids:[] }).kids.push({ F:score(s,"Fall"), W:score(s,"Winter") });
+  });
+  return Object.values(by).sort((a,b) => a.grade.localeCompare(b.grade) || a.section.localeCompare(b.section, undefined, {numeric:true}));
+}
+function renderCmp(){
+  const B = CMP_BANDS[cmpState.band], v = cmpState.view, cls = cmpClasses(B.grades);
+  const btn = (k, val, t) => `<button type="button" data-k="${k}" data-v="${val}" aria-pressed="${cmpState[k] === val}">${t}</button>`;
+  $("cmpTabs").innerHTML = Object.keys(CMP_BANDS).map(k => btn("band", k, CMP_BANDS[k].label)).join("") + `<span style="flex-basis:100%"></span>` + Object.keys(CMP_VIEWS).map(k => btn("view", k, CMP_VIEWS[k])).join("");
+  $("cmpHint").textContent = B.label + " · " + (v === "growth" ? CMP_VIEWS[v] : CMP_VIEWS[v] + ", Fall") + " · " + fmtDate();
+  const name = c => { const i = c.section.lastIndexOf(" - "); return i < 0 ? esc(c.section) : `${esc(c.section.slice(i+3))}<small>${esc(c.section.slice(0,i))}</small>`; };
+  const all = g => ({ grade:g, whole:true, kids:cls.filter(c => c.grade === g).flatMap(c => c.kids) });
+  const row = (c, bar, val) => `<div class="cmpr${c.whole ? " all" : ""}"><div class="nm">${c.whole ? "All of grade " + c.grade : name(c)}</div><div>${bar}</div><div class="vl">${val}</div></div>`;
+  const key = (col, t) => `<span><i style="background:${col}"></i>${t}</span>`;
+  const lineKey = `<span><i style="width:0;height:14px;border-left:2px dashed #C77F00;border-radius:0"></i>where a G starts</span>`;
+  const group = (g, rows) => rows ? `<div class="cmpg"><h3>Grade ${g}</h3>${rows}</div>` : "";
+  let h = "";
+  if(v === "speed" || v === "acc"){
+    const m = v === "speed" ? "spd" : "acc", unit = v === "speed" ? " wpm" : "%";
+    const avg = c => cmpAvg(c.kids.filter(k => k.F).map(k => k.F[m]));
+    const top = v === "acc" ? 100 : Math.max(1, ...cls.map(c => avg(c) || 0), ...B.grades.map(g => L35[cmpLine(g)].G)) * 1.04;
+    h += `<div class="notice">${v === "speed" ? "Average words read correctly in a minute (Passage A and B together)." : "Average share of words read correctly (Passage A and B together)."} Only students who read both passages count.</div><div class="cmpkey">${key("var(--navy)","class average")}${key("#5B6578","whole grade")}${lineKey}</div>`;
+    h += B.grades.map(g => { const line = v === "speed" ? L35[cmpLine(g)].G : W35.gLine[cmpLine(g)];
+      return group(g, [all(g), ...cls.filter(c => c.grade === g)].map(c => { const a = avg(c), n = c.kids.filter(k => k.F).length;
+        return row(c, a == null ? "" : `<div class="cmpt" title="${cmp1(a)}${unit}"><div class="cmpb" style="width:${a/top*100}%"></div><span class="cmpline" style="left:${line/top*100}%"></span></div>`,
+          (a == null ? "no scores yet" : cmp1(a) + unit) + `<small>${n} of ${c.kids.length} students</small>`); }).join("")); }).join("");
+  } else if(v === "letter"){
+    const col = {E:"#2E7D4F", G:"#3B6FB6", S:"#8F7000", N:"#C0392B"};
+    h += `<div class="notice">How many students got each letter in Fall.${cmpState.band === "ms" ? " Middle school uses the 5th grade lines." : ""}</div><div class="cmpkey">${["E","G","S","N"].map(l => key(col[l], l + " · " + LETTER_WORD[l])).join("")}</div>`;
+    h += B.grades.map(g => group(g, [all(g), ...cls.filter(c => c.grade === g)].map(c => { const n = {E:0,G:0,S:0,N:0}; c.kids.forEach(k => { if(k.F) n[k.F.letter]++; }); const t = n.E+n.G+n.S+n.N;
+      return row(c, t ? `<div class="cmpl">${["E","G","S","N"].map(l => n[l] ? `<div style="flex:${n[l]};background:${col[l]}" title="${n[l]} ${l}">${n[l]} ${l}</div>` : "").join("")}</div>` : "",
+        t ? Math.round((n.E+n.G)/t*100) + "% at E or G<small>" + t + " of " + c.kids.length + " students</small>" : "no scores yet"); }).join(""))).join("");
+  } else {
+    const both = c => c.kids.filter(k => k.F && k.W), have = cls.filter(c => both(c).length), none = cls.filter(c => !both(c).length && !MSB.test(c.section));
+    h += `<div class="notice">Only students tested both times, so it is the same children in Fall and Winter. Most of them were retested because they needed it, so this is not the whole class.</div>`;
+    if(!have.length) h += `<div class="notice">Nobody here has both a Fall and a Winter score yet.</div>`;
+    else {
+      h += `<div class="cmpkey">${key("#9DBCE8","Fall")}${key("var(--navy)","Winter")}</div>`;
+      [["spd","Speed (words a minute)"," wpm"],["acc","Accuracy (% of words read correctly)","%"]].forEach(([m, t, unit]) => {
+        const f = c => cmpAvg(both(c).map(k => k.F[m])), w = c => cmpAvg(both(c).map(k => k.W[m]));
+        const top = m === "acc" ? 100 : Math.max(1, ...have.flatMap(c => [f(c), w(c)])) * 1.04;
+        h += `<div class="cmpg"><h3>${t}</h3>` + have.map(c => { const n = both(c).length, a = f(c), b = w(c), d = Math.round(b*10)/10 - Math.round(a*10)/10;
+          return row(c, `<div class="cmpt" title="Fall ${cmp1(a)}${unit}, Winter ${cmp1(b)}${unit}"><div class="cmpb f" style="width:${a/top*100}%"></div><div class="cmpb" style="width:${b/top*100}%"></div></div>`,
+            `${cmp1(a)} to ${cmp1(b)}${m === "acc" ? "%" : ""} (${d > 0 ? "+" : ""}${cmp1(d)})<small>${n} student${n === 1 ? "" : "s"}${n < CMP_MIN ? ", too few to judge" : ""}</small>`); }).join("") + `</div>`;
+      });
+    }
+    if(none.length) h += `<div class="notice"><b>No Winter scores to compare yet:</b> ${none.map(c => esc(c.section) + (/\//.test(c.section.split(" ")[0]) ? " (grade " + c.grade + ")" : "")).join("; ")}.</div>`;
+    if(cmpState.band === "ms") h += `<div class="notice">Middle school boys have no Winter test, so their classes are not in this chart.</div>`;
+  }
+  $("cmpBody").innerHTML = h;
+}
+$("cmpTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-k]"); if(!b) return; cmpState[b.dataset.k] = b.dataset.v; renderCmp(); });
+$("cmpBack").addEventListener("click", ()=>show("scr-setup"));
+$("cmpPrint").addEventListener("click", ()=>window.print());
+$("cmpBtn").addEventListener("click", async ()=>{
+  if(adminKey) adminLoaded = false;   /* always open on the newest scores */
+  if(!await loadAdmin(adminKey, true)){ window.alert(adminErr || "Could not load the scores."); return; }
+  scopeRoster = roster;
+  renderCmp(); show("scr-cmp");
 });
 
 document.querySelectorAll(".exitBtn").forEach(b => b.addEventListener("click", ()=>{
