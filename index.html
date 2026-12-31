@@ -725,6 +725,34 @@ function tagWord(w){
   return t.length ? t.join("·") : "Gen";
 }
 
+/* Which skills one tapped syllable of a word-list word really carries. */
+const SEG_HAS = {
+  F:(s,i,n)=>i===n-1 && /[\u05DA\u05DD\u05DF\u05E3\u05E5]/.test(s),
+  G:(s,i,n)=>i===n-1 && /[\u05D7\u05E2\u05D4]/.test(s),
+  H:(s,i,n)=>i===n-1 && /\u05D4\u05BC?$/.test(s),
+  K:s=>/^\u05D5[\u05B0-\u05BB]/.test(s),
+  D:s=>/\u05D5[\u05B9\u05BC]/.test(s),
+  L:s=>/\u05B0/.test(s),
+  I:s=>/\u05D9/.test(s),
+  J:s=>/\u05E9/.test(s) && /\u05B9/.test(s) || /\u05E9/.test(s) && !/[\u05B0-\u05BB]/.test(s.slice(s.indexOf("\u05E9"))),
+  Ch:s=>/[\u05B1-\u05B3]/.test(s)
+};
+function segSkills(w, i){
+  const n = w.segs.length, all = String(w.skill).split("·");
+  const keep = all.filter(k => { const f = SEG_HAS[k]; return !f || f(w.segs[i], i, n) || !w.segs.some((s,j)=>f(s, j, n)); });
+  return keep.length ? keep.join("·") : "Gen";
+}
+/* A saved word list, with every syllable's skills worked out again by the rule above. Returns the part with new skill tags,
+   and in "delta" how the student's skill counts change. Results saved without the word-by-word page stay as they were. */
+function fixWordList(d, grade){
+  if(!d || !d.t || !d.e) return { part:d, delta:{} };
+  const flat = (BANKS[+grade >= 6 ? "68" : "35"].words || []).flatMap(w => w.segs.map((t,i) => ({ t, sk:segSkills(w, i) })));
+  const s = d.t.map((t,i) => flat[i] && flat[i].t === t ? flat[i].sk : (d.s||[])[i] || "Gen"), delta = {};
+  d.e.forEach(i => { String((d.s||[])[i] || "Gen").split("·").forEach(k => { delta[k] = (delta[k]||0) - 1; }); s[i].split("·").forEach(k => { delta[k] = (delta[k]||0) + 1; }); });
+  return { part:Object.assign({}, d, { s }), delta };
+}
+function fixTally(t, delta){ const o = Object.assign({}, t); Object.entries(delta).forEach(([k,v]) => { o[k] = Math.max(0, (o[k]||0) + v); }); return o; }
+
 /* ============ STATE ============ */
 const S = { name:"", grade:"", window:"", examiner:"", parts:{} };
 let roster = [], doneMap = {}, diagMap = {}, diagMissed = {}, diagDetail = {}, diagMeta = {}, flagsMap = {};
@@ -856,7 +884,7 @@ function itemsFromDetail(d){
   return d.t.map((t,i)=>({ g:i, text:t, skills:(d.s||[])[i] || "Gen", skill:String((d.s||[])[i] || "Gen").split("·")[0], err:errs.has(i), read:i<=d.l, checked:i<=d.f }));
 }
 function recFromRow(r, full){
-  const g = r.grade, parts = [], m = r.missed || {}, det = (full && full.detail) || {};
+  const g = r.grade, parts = [], m = r.missed || {}, fx = fixWordList(((full && full.detail) || {})["1"], g), det = Object.assign({}, (full && full.detail) || {}, { "1":fx.part });
   const add = (code, measure, score, kind, acc, read, errors) => parts.push({ code, title:partTitle(code,g), measure, score, band:bandFor(kind, score, g), acc, read, errors, missed:m[code]||[], items:itemsFromDetail(det[code]) });
   if(r.cspm != null && isMS(r.grade)){ add("1","Accuracy only", "—", null, r.acc1, r.syllRead, r.syllErrors); }
   else if(r.cspm != null) add("1","CSPM", r.cspm, "cspm", r.acc1, r.syllRead, r.syllErrors);
@@ -864,7 +892,7 @@ function recFromRow(r, full){
   if(r.wcpmA != null) add("A","WCPM", r.wcpmA, "wcpm", r.accA, r.wordsA, r.errA);
   if(r.wcpmB != null) add("B","WCPM", r.wcpmB, "wcpm", r.accB, r.wordsB, r.errB);
   const nt = full && full.notes;
-  return { name:r.name, grade:g, window:r.window, date:r.ts, examiner:r.examiner, tally:r.tally||{}, parts, raw:r,
+  return { name:r.name, grade:g, window:r.window, date:r.ts, examiner:r.examiner, tally:fixTally(r.tally||{}, fx.delta), parts, raw:r,
            notes: nt ? { rs:nt.readingStyle||[], bh:nt.behavior||[], txt:nt.text||"" } : null, live:false };
 }
 function benchLine(code, g){
@@ -1440,7 +1468,7 @@ function buildP1(){
     const d = document.createElement("div"); d.className = "word";
     w.segs.forEach((sg,si)=>{
       const sp = document.createElement("span"); sp.className = "seg";
-      sp.textContent = sg; sp.dataset.g = segIdx; sp.dataset.w = wi; sp.dataset.skill = w.skill;
+      sp.textContent = sg; sp.dataset.g = segIdx; sp.dataset.w = wi; sp.dataset.skill = segSkills(w, si);
       d.appendChild(sp); segIdx++;
     });
     grid.appendChild(d);
@@ -2611,13 +2639,13 @@ function krScale(title, note, val, segs, min, max, ticks, was){
 function krSkillsOf(text, code, grade){
   if(code === "1"){
     const w = (BANKS[+grade >= 6 ? "68" : "35"].words || []).find(x => (x.segs||[]).includes(text));
-    return w ? String(w.skill).split("·") : [];
+    return w ? segSkills(w, w.segs.indexOf(text)).split("·") : [];
   }
   try{ return String(tagWord(text) || "").split("·").filter(Boolean); }catch(e){ return []; }
 }
 function krSkills(rec){
-  const t = rec.raw && rec.raw.tally || rec.tally || {};
-  const gp = group35(ruleG(rec.name, rec.grade), rec.raw);
+  const t = rec.tally || {};      /* the Winter plan stays on the saved counts (rec.raw) */
+  const gp = group35(ruleG(rec.name, rec.grade), Object.assign({}, rec.raw, { tally:t }));
   const top = gp && gp.group === "Targeted" ? gp.levels.map(k => ({ k, n:+(t[k]||0) }))
     : W35_SKILLS.map(k => ({ k, n:+(t[k]||0) })).filter(x => x.n >= 2).sort((a,b) => b.n - a.n || (b.k > a.k ? 1 : -1)).slice(0,3);
   return top.map(x => {
@@ -2672,7 +2700,7 @@ function readingReportHTML(rec){
   <p class="how">The letter comes from reading speed. Mistakes can lower it: more often than ${krEvery(goal)} words, the highest letter is G; more often than ${krEvery(gl)}, S; more often than 1 in 4, N.</p>
   <h4>Next step: ${P.h}</h4>
   <div class="two"><div class="box"><b class="h">In school</b>${school}</div><div class="box" style="border-left-color:var(--gold)"><b class="h">At home</b>${P.home(n)}</div></div>
-  <h4>Skills to practice</h4>
+  <h4>Skills to check</h4>
   ${skills.length ? skills.map(k => `<div class="sk"><span><b>${esc(k.name)}</b> &middot; ${k.n} mistake${k.n === 1 ? "" : "s"}</span><span class="heb">${k.ex.map(esc).join(" &middot; ")}</span></div>`).join("") : `<p class="how">No reading skill was missed more than once.</p>`}
   <h4>Growth this year</h4>
   <table><thead><tr><th>Window</th><th>Words correct a minute</th><th>Mistakes</th><th>Letter</th><th>Next step</th></tr></thead><tbody>${growth}</tbody></table>
@@ -3158,10 +3186,10 @@ async function loadFullPage(name, w, r){
   }catch(e){}
   if($("srFull") !== box) return;                      /* the teacher moved on to another student */
   srFull = full;
-  const det = (full && full.detail) || {};
+  const fx = fixWordList(((full && full.detail) || {})["1"], r && r.grade), det = Object.assign({}, (full && full.detail) || {}, { "1":fx.part });
   let h = "";
   if(r){
-    const tally = r.tally || {};
+    const tally = fixTally(r.tally || {}, fx.delta);
     const missedAll = [...new Set(Object.values(r.missed||{}).flat())];
     const blocks = [["1", partTitle("1", r.grade)], ["A","Passage A (familiar)"], ["B","Passage B (unfamiliar)"]]
       .map(([k,label]) => { const it = itemsFromDetail(det[k]); return it ? renderAnnoBlock(label, it, k, true) : ""; }).join("");
@@ -3183,7 +3211,7 @@ async function loadFullPage(name, w, r){
     h += `<div class="notice">${full ? "No session notes were saved for this student and window." : "Could not load the notes right now. Check your connection and reopen this student."}</div>`;
   }
   if(r){
-    const tally = r.tally || {};
+    const tally = fixTally(r.tally || {}, fx.delta);
     const hot = SKILLS.filter(k => tally[k]);
     h += `<h2 class="step">Error analysis by skill level</h2>` + (hot.length
       ? `<table class="skills"><thead><tr>${hot.map(k=>`<th>${k}</th>`).join("")}</tr></thead><tbody><tr>${hot.map(k=>`<td class="${tally[k]>=2?'hot':''}">${tally[k]}</td>`).join("")}</tr></tbody></table>`
