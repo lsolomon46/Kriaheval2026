@@ -2936,6 +2936,7 @@ $("siForm").addEventListener("submit", async ev=>{
   }
 });
 $("signOutBtn").addEventListener("click", ()=>{
+  if(cmpCtl) cmpCtl.abort();
   resumeInfo = null; try{ sessionStorage.removeItem("kriahResume"); }catch(e){}
   currentRole = null; scopeRoster = null;
   teacherOpenWindows = null;
@@ -3201,7 +3202,7 @@ function renderCmp(){
   const B = CMP_BANDS[cmpState.band], v = cmpState.view, cls = cmpClasses(B.grades);
   const btn = (k, val, t) => `<button type="button" data-k="${k}" data-v="${val}" aria-pressed="${cmpState[k] === val}">${t}</button>`;
   $("cmpTabs").innerHTML = Object.keys(CMP_BANDS).map(k => btn("band", k, CMP_BANDS[k].label)).join("") + `<span style="flex-basis:100%"></span>` + Object.keys(CMP_VIEWS).map(k => btn("view", k, CMP_VIEWS[k])).join("");
-  $("cmpHint").textContent = B.label + " · " + (v === "growth" ? CMP_VIEWS[v] : CMP_VIEWS[v] + ", Fall") + " · " + fmtDate();
+  $("cmpHint").textContent = B.label + " · " + (v === "growth" ? CMP_VIEWS[v] : CMP_VIEWS[v] + ", Fall") + " · updated " + new Date(dataAt || Date.now()).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"});
   const name = c => { const i = c.section.lastIndexOf(" - "); return i < 0 ? esc(c.section) : `${esc(c.section.slice(i+3))}<small>${esc(c.section.slice(0,i))}</small>`; };
   const all = g => ({ grade:g, whole:true, kids:cls.filter(c => c.grade === g).flatMap(c => c.kids) });
   const row = (c, bar, val) => `<div class="cmpr${c.whole ? " all" : ""}"><div class="nm">${c.whole ? "All of grade " + c.grade : name(c)}</div><div>${bar}</div><div class="vl">${val}</div></div>`;
@@ -3244,7 +3245,7 @@ function renderCmp(){
   $("cmpBody").innerHTML = h;
 }
 $("cmpTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-k]"); if(!b) return; cmpState[b.dataset.k] = b.dataset.v; renderCmp(); });
-$("cmpBack").addEventListener("click", ()=>show("scr-setup"));
+$("cmpBack").addEventListener("click", ()=>{ if(cmpCtl) cmpCtl.abort(); show("scr-setup"); });
 $("cmpPrint").addEventListener("click", ()=>window.print());
 $("cmpBtn").addEventListener("click", async ()=>{
   if(adminKey) adminLoaded = false;   /* always open on the newest scores */
@@ -3252,6 +3253,22 @@ $("cmpBtn").addEventListener("click", async ()=>{
   scopeRoster = roster;
   renderCmp(); show("scr-cmp");
 });
+/* While the page is open it fetches the newest scores by itself. If the Sheet does not answer, what is on screen stays. */
+const CMP_REFRESH_MS = 2*60*1000;
+let cmpBusy = false, cmpCtl = null;   /* cmpCtl: stops a refresh in progress when leaving the page or signing out */
+async function cmpRefresh(){
+  if(cmpBusy || currentRole !== "admin" || !adminKey || document.hidden || !$("scr-cmp").classList.contains("active")) return;
+  cmpBusy = true;
+  const key = adminKey, ctl = cmpCtl = new AbortController(), t = setTimeout(()=>ctl.abort(), 30000);
+  adminLoaded = false;
+  const ok = await loadAdmin(key, true, ctl.signal);
+  clearTimeout(t); cmpBusy = false;
+  if(currentRole !== "admin") return;      /* signed out meanwhile */
+  if(!ok){ adminKey = key; adminLoaded = true; return; }
+  scopeRoster = roster;
+  if($("scr-cmp").classList.contains("active")) renderCmp();
+}
+setInterval(cmpRefresh, CMP_REFRESH_MS);
 
 document.querySelectorAll(".exitBtn").forEach(b => b.addEventListener("click", ()=>{
   if(window.confirm("Leave this assessment? Any unsaved progress will be discarded. (To keep completed fluency parts, use Skip on the remaining parts and save instead.)")) {
