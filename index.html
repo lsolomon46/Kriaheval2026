@@ -1202,10 +1202,11 @@ function kidStatus(s, w){
     if(w !== "Winter") return from(RETEST_IDS, diag, lvls);
     const st = retestStatus(s.name, RETEST_BASE);
     if(st.state === "untested") return out("hold", "no Fall test, see office");
-    if(st.state === "complete") return out("done", "✓ done");
-    const todo = st.open.filter(x => x.status === "todo").map(x => x.id), again = st.open.filter(x => x.status === "again").map(x => x.id);
+    const again = st.retests.filter(x => x.status === "again").map(x => x.id), re = again.length ? " · reteach " + again.join(", ") : "";
+    if(st.state === "complete") return out("done", "✓ done" + re);
+    const todo = st.open.map(x => x.id);
     if(todo.length === st.levels.length) return out("none", "not started");
-    return out("part", [todo.length ? lvls(todo) + " left" : "", again.length ? "reteach and retest " + again.join(", ") : ""].filter(Boolean).join(" · "));
+    return out("part", lvls(todo) + " left" + re);
   }
   if(w === "Winter"){
     if(hasPlan35(s)){
@@ -2472,7 +2473,9 @@ function retestStatus(name, base){
   });
   const fresh = WINTER_NEW.map(id => ({ id, kind:"new", orig:null, re:r[id] || null, status: r[id] ? "done" : "todo" }));
   const levels = retests.concat(fresh);
-  const open = levels.filter(x => x.status === "todo" || x.status === "again");
+  /* A retest that was given and saved is done for Winter, whatever the score, same as J and K (Levi, Dec 31, 2026).
+     "again" only means still under the cut: shown as reteach, never as work left. */
+  const open = levels.filter(x => x.status === "todo");
   const state = NOT_ASSESSED[name] ? "hold" : !tested ? "untested" : open.length ? "needs" : "complete";
   return { state, levels, retests, fresh, open };
 }
@@ -2488,7 +2491,7 @@ function rtChip(x){
     return `<span class="rt-chip new">${n}· new</span>`;
   }
   if(x.status === "pass") return `<span class="rt-chip pass">${n}✓ passed ${x.re.c}/${x.re.t}</span>`;
-  if(x.status === "again") return `<span class="rt-chip again">${n}${x.re.c}/${x.re.t} in Winter · reteach and retest again</span>`;
+  if(x.status === "again") return `<span class="rt-chip again">${n}✓ done ${x.re.c}/${x.re.t} · reteach</span>`;
   return `<span class="rt-chip">${n}retest · Fall ${x.orig.c}/${x.orig.t}</span>`;
 }
 function renderRetest(){
@@ -2496,8 +2499,8 @@ function renderRetest(){
   const order = { needs:0, complete:1, untested:2, hold:3 };
   const c = { needs:0, complete:0, untested:0, hold:0 };
   list.forEach(x => c[x.st.state]++);
-  const rc = list.filter(x => x.st.retests.some(l => l.status !== "pass")).length;
-  $("rtCount").innerHTML = `<div><b style="color:var(--err)">${c.needs}</b><span>Still have Winter work</span></div><div><b style="color:var(--err)">${rc}</b><span>Have a retest</span></div><div><b style="color:var(--ok)">${c.complete}</b><span>Winter complete</span></div>` + (c.untested ? `<div><b style="color:var(--grey)">${c.untested}</b><span>No Fall test</span></div>` : "");
+  const rc = list.filter(x => x.st.retests.some(l => l.status === "todo")).length;
+  $("rtCount").innerHTML = `<div><b style="color:var(--err)">${c.needs}</b><span>Still have Winter work</span></div><div><b style="color:var(--err)">${rc}</b><span>Still have a retest</span></div><div><b style="color:var(--ok)">${c.complete}</b><span>Winter complete</span></div>` + (c.untested ? `<div><b style="color:var(--grey)">${c.untested}</b><span>No Fall test</span></div>` : "");
   const secs = [...new Set(list.map(x => x.s.section || ""))].sort((a,b)=>a.localeCompare(b, undefined, {numeric:true}));
   let h = "";
   secs.forEach(sec=>{
@@ -2507,8 +2510,8 @@ function renderRetest(){
       const st = x.st, nm = esc(x.s.name);
       if(st.state === "hold") return `<div class="rt-row hold"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px">${esc(NOT_ASSESSED[x.s.name])}</span></span></div>`;
       if(st.state === "untested") return `<div class="rt-row untested"><span class="rt-name">${nm}</span><span class="rt-chips"><span style="font-size:13px;color:var(--grey)">No Fall test saved. Please contact the office.</span></span></div>`;
-      const nR = st.retests.filter(l => l.status !== "pass").length;
-      const go = st.state === "complete" ? "Winter complete ✓" : `${st.open.length} to give${nR ? "" : " · no retests"} →`;
+      const nR = st.retests.filter(l => l.status === "todo").length;
+      const go = st.state === "complete" ? "Winter complete ✓" : `${st.open.length} to give${nR ? "" : st.retests.length ? " · retests done" : " · no retests"} →`;
       const cls = st.state === "complete" ? "allset" : nR ? "needs" : "newonly";
       return `<button type="button" class="rt-row ${cls}" data-rt="${nm}"><span class="rt-name">${nm}</span><span class="rt-chips">${st.levels.map(rtChip).join("")}</span><span class="rt-go">${go}</span></button>`;
     }).join("");
@@ -2547,10 +2550,10 @@ function renderRetestLevels(){
     let score = `<span class='lscore' style='color:var(--grey)'>Tap to give ${isNew ? "this level" : "the retest"}</span>`;
     if(r){
       const pct = Math.round(r.correct / r.total * 100), ok = pct >= cut;
-      score = `<span class="lscore ${ok ? "good" : "low"}">Winter: ${r.correct}/${r.total} · ${pct}%${isNew ? "" : " · " + (ok ? "Passed ✓" : "Not yet, reteach")}${r.prior ? " · saved earlier" : ""}</span>`;
+      score = `<span class="lscore ${ok ? "good" : "low"}">Winter: ${r.correct}/${r.total} · ${pct}%${isNew ? "" : " · " + (ok ? "Passed ✓" : "Reteach")}${r.prior ? " · saved earlier" : ""}</span>`;
     }
-    const lock = !admin && r && r.prior && (isNew || r.correct / r.total * 100 >= cut);
-    const lockTxt = isNew ? "Saved and locked" : "Passed and locked";
+    const lock = !admin && r && r.prior;
+    const lockTxt = !isNew && r && r.correct / r.total * 100 >= cut ? "Passed and locked" : "Saved and locked";
     return `<div class="lvlcard${lock ? " locked" : ""}" ${lock ? "" : `data-lvl="${id}"`}><div class="lid">${lvlName(id)}</div><div class="ldesc">${esc(l.desc)}</div>${was}${score}${lock ? `<div class="llock">${lockTxt}</div>` : ""}</div>`;
   }).join("");
   html += WINTER_LATER.map(id=>{
@@ -2565,7 +2568,7 @@ function retestPrintHTML(){
     .sort((a,b)=> String(a.s.section).localeCompare(String(b.s.section), undefined, {numeric:true}) || a.s.name.localeCompare(b.s.name));
   const label = $("rtClass").value || "All Grade 2 classes";
   const desc = l => l.kind === "new" ? `${l.id} · ${RETEST_SHORT[l.id]} (new)${l.status==="done" ? " ✓ " + l.re.c + "/" + l.re.t : ""}`
-                                      : `${l.id} · ${RETEST_SHORT[l.id]} (retest, Fall ${l.orig.c}/${l.orig.t})${l.status==="pass"?" ✓ passed":l.status==="again"?" · retest again":""}`;
+                                      : `${l.id} · ${RETEST_SHORT[l.id]} (retest, Fall ${l.orig.c}/${l.orig.t})${l.status==="pass"?" ✓ passed":l.status==="again"?" ✓ done " + l.re.c + "/" + l.re.t + ", reteach":""}`;
   const body = rows.map(x=>`<tr><td><b>${esc(x.s.name)}</b></td><td class="c">${esc(x.s.section||"")}</td><td>${x.st.state === "hold" ? esc(NOT_ASSESSED[x.s.name]) : x.st.levels.map(desc).join("<br>")}</td><td></td></tr>`).join("");
   return `<div class="rr-page"><div class="rr-head"><img src="${LOGO}" alt="Emek Hebrew Academy"><div><div class="rr-ttl">Grade 2 Kriah · Winter Testing List</div><div class="rr-sub">${esc(label)} &middot; printed ${fmtDate()}</div></div></div>
     <div style="font-size:13.5px;margin-bottom:8px">Every student takes the new Levels J and K. Retests are only for Fall skills under 75% (Letters: under 90%), using the same words as Fall. Level L will be given after winter break.</div>
@@ -2596,16 +2599,18 @@ function g2Gate(){
   }
   if(w === "Winter"){
     const rs = retestStatus(nm, RETEST_BASE);
+    const low = rs.retests.filter(x => x.status === "again").map(x => x.id + " · " + RETEST_SHORT[x.id] + " (" + x.re.c + "/" + x.re.t + ")").join(", ");
+    const lowTxt = low ? " <b>Saved, still to reteach:</b> " + low + "." : "";
     if(rs.state === "needs"){
       const re = rs.open.filter(x => x.kind === "retest"), nw = rs.open.filter(x => x.kind === "new");
-      say((re.length ? "<b>Retests:</b> " + re.map(x => x.id + " · " + RETEST_SHORT[x.id]).join(", ") + ". " : "<b>No retests needed.</b> ") +
-          (nw.length ? "<b>New levels:</b> " + nw.map(x => x.id + " · " + RETEST_SHORT[x.id]).join(", ") + ". " : "") + "Level L will be given after winter break.");
+      say((re.length ? "<b>Retests:</b> " + re.map(x => x.id + " · " + RETEST_SHORT[x.id]).join(", ") + ". " : rs.retests.length ? "<b>Retests done.</b> " : "<b>No retests needed.</b> ") +
+          (nw.length ? "<b>New levels:</b> " + nw.map(x => x.id + " · " + RETEST_SHORT[x.id]).join(", ") + ". " : "") + "Level L will be given after winter break." + lowTxt);
       btn.textContent = "Begin Winter Kriah (" + rs.open.length + " level" + (rs.open.length===1?"":"s") + ")";
       return;
     }
     if(rs.state === "complete"){
-      if(admin){ say("<b>Winter complete.</b> Locked for teachers; as admin you can still open it."); btn.textContent = "Open Winter Kriah (admin)"; return; }
-      say("<b>Winter complete.</b> All of this student's Winter levels are saved. Level L will be given after winter break.", "savedBanner");
+      if(admin){ say("<b>Winter complete.</b> Locked for teachers; as admin you can still open it." + lowTxt); btn.textContent = "Open Winter Kriah (admin)"; return; }
+      say("<b>Winter complete.</b> All of this student's Winter levels are saved. Level L will be given after winter break." + lowTxt, "savedBanner");
     } else say("<b>Closed.</b> This student has no Fall test saved. Please contact the office.", "savedBanner");
     btn.textContent = "Winter Kriah closed for this student"; btn.disabled = true;
   }
