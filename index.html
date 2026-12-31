@@ -1501,11 +1501,11 @@ const ALL_LEVELS = LEVELS.concat(G1_LEVELS);
 
 /* ============ FIRST GRADE WINTER: READING READINESS ============ */
 /* Levi, Dec 28, 2026: a new Winter test (no retest of the Fall parts). Cholam and Chirik plus the vowels already tested; no Kubutz (taught in January).
-   Section 1 has 15 words, Section 2 has 13 (Mrs. Bakaleynik took two out, Dec 28). In the Sheet they are saved in the "Part 2" and "Part 3" columns of the student's Winter row,
+   Each section has 15 words (two words with a sheva came out Dec 28 and went back in Dec 30). In the Sheet they are saved in the "Part 2" and "Part 3" columns of the student's Winter row,
    so ids "2" and "3" mean these words when the window is Winter, and the Fall parts otherwise. Do not change the words once testing has started.
    G1W_OPEN: true = open to teachers in Winter; false = teachers cannot start it. */
-const G1W_OPEN = false;
-const G1_WINTER = [{"id": "2", "desc": "Single-syllable words", "items": ["טוֹב", "שִׁיר", "הַר", "יוֹם", "עִם", "נֵר", "קוֹל", "פִּיל", "צָב", "לֹא", "מִן", "שֶׁל", "חֹם", "אִישׁ", "גַּם"], "labels": ["Cholam", "Chirik", "Patach", "Cholam", "Chirik", "Tzeirei", "Cholam", "Chirik", "Kamatz", "Cholam", "Chirik", "Segol", "Cholam", "Chirik", "Patach"], "skills": [["Cholam"], ["Chirik"], ["Patach"], ["Cholam"], ["Chirik"], ["Tzeirei"], ["Cholam"], ["Chirik"], ["Kamatz"], ["Cholam"], ["Chirik"], ["Segol"], ["Cholam"], ["Chirik"], ["Patach"]]}, {"id": "3", "desc": "Multi-syllable words", "items": ["שָׁלוֹם", "יִתֵּן", "גָּדוֹל", "מַיִם", "כֹּהֵן", "מִדְבַּר", "אֹהֶל", "צִפּוֹר", "הֶהָרִים", "מְנוֹרָה", "יִשְׂרָאֵל", "מִפְּנֵי", "הָרִאשׁוֹן"], "labels": ["Kamatz + Cholam", "Chirik + Tzeirei", "Kamatz + Cholam", "Patach + Chirik", "Cholam + Tzeirei", "Chirik + Sheva (silent) + Patach", "Cholam + Segol", "Chirik + Cholam", "Segol + Kamatz + Chirik", "Sheva (voiced) + Cholam + Kamatz", "Chirik + Sheva (silent) + Kamatz + Tzeirei", "Chirik + Sheva (voiced) + Tzeirei", "Kamatz + Chirik + Cholam"], "skills": [["Kamatz", "Cholam"], ["Chirik", "Tzeirei"], ["Kamatz", "Cholam"], ["Patach", "Chirik"], ["Cholam", "Tzeirei"], ["Chirik", "Sheva (silent)", "Patach"], ["Cholam", "Segol"], ["Chirik", "Cholam"], ["Segol", "Kamatz", "Chirik"], ["Sheva (voiced)", "Cholam", "Kamatz"], ["Chirik", "Sheva (silent)", "Kamatz", "Tzeirei"], ["Chirik", "Sheva (voiced)", "Tzeirei"], ["Kamatz", "Chirik", "Cholam"]]}];
+const G1W_OPEN = true;
+const G1_WINTER = [{"id": "2", "desc": "Single-syllable words", "items": ["טוֹב", "שִׁיר", "הַר", "יוֹם", "עִם", "נֵר", "קוֹל", "פִּיל", "צָב", "לֹא", "מִן", "שֶׁל", "חֹם", "אִישׁ", "גַּם"], "labels": ["Cholam", "Chirik", "Patach", "Cholam", "Chirik", "Tzeirei", "Cholam", "Chirik", "Kamatz", "Cholam", "Chirik", "Segol", "Cholam", "Chirik", "Patach"], "skills": [["Cholam"], ["Chirik"], ["Patach"], ["Cholam"], ["Chirik"], ["Tzeirei"], ["Cholam"], ["Chirik"], ["Kamatz"], ["Cholam"], ["Chirik"], ["Segol"], ["Cholam"], ["Chirik"], ["Patach"]]}, {"id": "3", "desc": "Multi-syllable words", "items": ["שָׁלוֹם", "יִתֵּן", "גָּדוֹל", "מַיִם", "כֹּהֵן", "מִדְבַּר", "אֹהֶל", "צְרִיכִים", "צִפּוֹר", "הֶהָרִים", "מְנוֹרָה", "לְעֵצִים", "יִשְׂרָאֵל", "מִפְּנֵי", "הָרִאשׁוֹן"], "labels": ["Kamatz + Cholam", "Chirik + Tzeirei", "Kamatz + Cholam", "Patach + Chirik", "Cholam + Tzeirei", "Chirik + Sheva (silent) + Patach", "Cholam + Segol", "Sheva (voiced) + Chirik", "Chirik + Cholam", "Segol + Kamatz + Chirik", "Sheva (voiced) + Cholam + Kamatz", "Sheva (voiced) + Tzeirei + Chirik", "Chirik + Sheva (silent) + Kamatz + Tzeirei", "Chirik + Sheva (voiced) + Tzeirei", "Kamatz + Chirik + Cholam"], "skills": [["Kamatz", "Cholam"], ["Chirik", "Tzeirei"], ["Kamatz", "Cholam"], ["Patach", "Chirik"], ["Cholam", "Tzeirei"], ["Chirik", "Sheva (silent)", "Patach"], ["Cholam", "Segol"], ["Sheva (voiced)", "Chirik", "Chirik"], ["Chirik", "Cholam"], ["Segol", "Kamatz", "Chirik"], ["Sheva (voiced)", "Cholam", "Kamatz"], ["Sheva (voiced)", "Tzeirei", "Chirik"], ["Chirik", "Sheva (silent)", "Kamatz", "Tzeirei"], ["Chirik", "Sheva (voiced)", "Tzeirei"], ["Kamatz", "Chirik", "Cholam"]]}];
 const isG1W = (id, w) => w === "Winter" && /^[23]$/.test(id);
 /* The level definition for an id in a window */
 function lvlDef(id, w){ return (isG1W(id, w) ? G1_WINTER : ALL_LEVELS).find(l => l.id === id); }
@@ -1524,7 +1524,7 @@ function g1WinterGate(){
     btn.textContent = "Reading Readiness opens soon"; btn.disabled = true; return;
   }
   const saved = lvLabels(nm, "Winter");
-  note.innerHTML = "<b>First grade Winter: Reading Readiness.</b> 15 single-syllable words and 13 multi-syllable words, with Cholam and Chirik plus the earlier vowels. No timer, and no retest of the Fall parts." +
+  note.innerHTML = "<b>First grade Winter: Reading Readiness.</b> 15 single-syllable words and 15 multi-syllable words, with Cholam and Chirik plus the earlier vowels. No timer, and no retest of the Fall parts." +
     (saved.length ? "<br><b>Already saved:</b> " + esc(saved.join(" · ")) + ". Testing a section again replaces that score." : "");
 }
 const isDecodingOnly = g => ["P1","1","2"].includes(String(g));
@@ -1592,7 +1592,7 @@ $("beginDiagBtn").addEventListener("click", ()=>{
   $("diagWho").textContent = S.name + " · " + gradeTxt(S.grade) + " · " + S.window;
   $("levelsTitleText").textContent = S.grade === "P1" ? "Pre-1st Assessment · tap Level A to start" : S.grade === "1" ? (S.window === "Winter" ? "First Grade Reading Readiness · choose a section" : "First Grade Assessment · choose a part") : S.grade === "2" ? "Kriah Assessment · choose a level" : "Decoding Diagnostic · choose a level";
   if(S.grade === "P1") $("levelsHelp").textContent = "Untimed. Tap Level A. For each letter, ask for the name and the sound. If both are right, tap the green button. If not, tap what was missed (Name, Sound or both), then Next. Then Finish and Save.";
-  if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct, or touch the exact letter or vowel that was missed and tap Next. Then Finish and Save.";
+  if(S.grade === "1" && S.window === "Winter") $("levelsHelp").textContent = "Untimed. Do both sections. For each word, tap Correct, or touch each letter or vowel that was missed, right on the word, and tap Next. If the child can't read a word at all, touch every part. Then Finish and Save.";
   DG.done = {}; diagUnsaved(); loadPriorLevels(); renderLevels(); resetTagPanel("diag"); show("scr-levels");
   refreshPriorLevels();
 });
@@ -1920,6 +1920,7 @@ function kqFix(w){ w=esc(w); return w.replace(/\ufb3a\u05b8?/g,'<span class="kq"
 function renderDiagItem(){
   const word = DG.cur.items[DG.idx], label = DG.cur.labels ? DG.cur.labels[DG.idx] : "";
   DG.ns = DG.cur.id === "1" || S.grade === "P1";
+  DG.touchOnly = isG1W(DG.cur.id, S.window); /* first grade Winter: no Incorrect button, touch the missed part (Levi, Dec 30, 2026) */
   DG.sel = new Set(); DG.shownAt = Date.now();
   $("diagBtns").style.display = DG.ns ? "none" : ""; $("diagNS").style.display = DG.ns ? "block" : "none";
   $("diagVerdict").style.display = DG.ns ? "none" : "";
@@ -1967,11 +1968,11 @@ function diagVerdict(){
   v.className = "verdict " + (on.length ? "miss" : off.length ? "ok" : "none");
   v.innerHTML = "<span>" + (on.length ? `Missed: ${names(on)}. Counts as a miss for ${lvl}.` + (off.length ? ` Also noted: ${names(off)}.` : "")
     : off.length ? `Noted: ${names(off)}. The gold part was right, so it still counts as correct for ${lvl}.`
-    : DG.sk ? "Read it right? Tap Correct. If not, touch what was missed." : "Read it right? Tap Correct. If not, touch what was missed, or tap Incorrect.") + "</span>";
+    : DG.sk || DG.touchOnly ? "Read it right? Tap Correct. If not, touch what was missed." : "Read it right? Tap Correct. If not, touch what was missed, or tap Incorrect.") + "</span>";
   $("diagNext").style.display = ks.length ? "" : "none";
   $("diagRight").style.display = ks.length ? "none" : "";
-  $("diagWrong").style.display = ks.length || DG.sk ? "none" : "";
-  $("diagBtns").classList.toggle("one", !!(ks.length || DG.sk));
+  $("diagWrong").style.display = ks.length || DG.sk || DG.touchOnly ? "none" : "";
+  $("diagBtns").classList.toggle("one", !!(ks.length || DG.sk || DG.touchOnly));
 }
 function finishMarking(){
   if(!DG.sel.size) return;
@@ -1994,7 +1995,7 @@ function diagMark(ok){
   if(DG.ns){ diagAdvance(true, []); return; }
   if(DG.sel.size) return;
   if(ok){ diagAdvance(true, []); return; }
-  if(DG.sk) return; /* skill levels: touch the missed part instead */
+  if(DG.sk || DG.touchOnly) return; /* skill levels and first grade Winter: touch the missed part instead */
   const z = document.querySelectorAll("#diagItem .tz");
   if(z.length === 1){ DG.sel.add(z[0].dataset.k); finishMarking(); } else diagAdvance(false, []);
 }
