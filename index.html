@@ -113,7 +113,7 @@ table.skills td.hot{background:var(--err-bg); color:var(--err); font-weight:700;
 .hdots{display:grid; grid-template-columns:repeat(10,minmax(0,30px)); gap:5px; margin:8px 0;} .hdots u{text-decoration:none; height:22px; border-radius:5px; background:#E3F1E8; color:#2E7D4F; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center;} .hdots u.x{background:#C0392B; color:#fff;}
 .hlines{width:100%; border-collapse:separate; border-spacing:2px; margin:6px 0 10px; font-size:13px; table-layout:fixed;} .hlines th{font-weight:700; text-align:left; font-size:12.5px;} .hlines td{color:#fff; font-weight:700; text-align:center; padding:6px 3px; border-radius:4px;} .hlines td small{display:block; font-weight:400; font-size:11.5px;}
 @media (max-width:640px){ .cmpr{grid-template-columns:1fr 104px;} .cmpr .nm{grid-column:1/-1;} }
-@media print{ .cmphow{break-before:page; margin-top:0;} #scr-cmp .btn-ghost, #scr-cmp .btn-primary, #scr-cmp .cmptabs{display:none !important;} #scr-cmp{-webkit-print-color-adjust:exact; print-color-adjust:exact;} }
+@media print{ .cmphow{break-before:page; margin-top:0; zoom:.86;} #scr-cmp .btn-ghost, #scr-cmp .btn-primary, #scr-cmp .cmptabs{display:none !important;} #scr-cmp{-webkit-print-color-adjust:exact; print-color-adjust:exact;} }
 /* diagnostic */
 .lvlgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:14px;}
 .lvlcard{background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:14px; cursor:pointer;}
@@ -3190,7 +3190,7 @@ $("anlBtn").addEventListener("click", async ()=>{
    students who needed it, so a plain Winter class average would be a different group of children than Fall. */
 const cmpState = { band:"ms", view:"speed" };
 const CMP_BANDS = { ms:{ label:"Middle school", grades:["6","7","8"] }, el:{ label:"Grades 3–5", grades:["3","4","5"] } };
-const CMP_VIEWS = { speed:"Speed", acc:"Accuracy", letter:"Letters", growth:"Growth: Fall to Winter" };
+const CMP_VIEWS = { speed:"Speed", acc:"Accuracy", letter:"Letter grades", growth:"Growth: Fall to Winter" };
 const CMP_MIN = 5;   /* fewer students than this is too few to judge a class by */
 const cmpLine = g => is35(g) ? String(g) : MSG_RULE;      /* middle school is measured on the 5th grade lines */
 /* A passage whose timer stopped within 10 seconds gives a made-up speed (7 words can come out as 297 a minute), so it is left out until it is redone. */
@@ -3224,10 +3224,13 @@ function cmpHowHTML(){
     step(1, "Each student reads two short passages out loud", `One minute each: Passage A has familiar words and Passage B has less familiar words. The teacher marks every mistake. Only these two passages count here. The word list does not.`) +
     step(2, "Speed: how many words they read correctly in a minute", `<div class="hsum"><span>12<small>Passage A</small></span>+<span>20<small>Passage B</small></span>÷ 2 =<span class="r">16<small>the student's speed</small></span></div>The class number is the average of all the students' speeds.`) +
     step(3, "Accuracy: out of the words they read, how many were right", `<div class="hdots">${"<u>✓</u>".repeat(19)}<u class="x">✗</u></div>1 mistake in 20 words is 95%. Both passages are counted together. The class number is the average of all the students' percentages.`) +
-    step(4, "Letter: speed sets it, and mistakes can only lower it", `<table class="hlines"><tr><th colspan="5">First, speed gives the starting letter (words correct in a minute)</th></tr>${head(["E","G","S","N"])}${speed}</table>
+    step(4, "Letter grade: speed sets it, and mistakes can only lower it", `<table class="hlines"><tr><th colspan="5">First, speed gives the starting letter (words correct in a minute)</th></tr>${head(["E","G","S","N"])}${speed}</table>
       <table class="hlines"><tr><th colspan="5">Then, accuracy checks it (words read correctly)</th></tr>${head(["keeps its letter","G at most","S at most","N"])}${acc}</table>
       <b>Example:</b> ${eg.who} reads ${eg.wpm} words correctly in a minute, which starts at ${ec.speedL}. But only ${eg.acc}% of the words were right, so the letter can be no higher than ${ec.accCap}. The letter is <b>${ec.letter}</b>.`) +
-    step(5, "Where the lines come from", `<b>Speed:</b> our own students. ${ms ? "Middle school uses our 5th grade lines, set from" : "They were set from"} Emek's Fall 2026 results and stay the same all year.<br><b>Accuracy:</b> built on MaDYK, a Hebrew reading test used in many Jewish day schools. MaDYK's goal at the start of 3rd grade is 95%. MaDYK stops at 3rd grade, so we go up one point a grade: 96% in 4th and 97% in 5th.${ms ? " Middle school uses the 5th grade goal, 97%." : ""} The 75% line is Emek's own.`) +
+    step(5, "Where the speed lines come from, and why", `<b>From:</b> our own students, Fall 2026. In each grade${ms ? " 3 to 5" : ""}, the fastest 15% set the E line, the middle student set the G line, and the slowest 20% set the N line.${ms ? " Middle school uses the 5th grade lines." : ""}
+      <br><b>Why:</b> a harder or easier story changes how fast children read, so another test's speed numbers wouldn't fit our stories. The lines are locked for the year, so when a student improves, the letter can go up.${ms ? " No outside standard covers grades 6 to 8, so we hold them to our 5th grade lines." : ""}`) +
+    step(6, "Where the accuracy lines come from, and why", `<b>From:</b> MaDYK, a Hebrew reading test used in many Jewish day schools. Its goal at the start of 3rd grade is 95% of words correct. MaDYK stops at 3rd grade, so the higher goals are our own: one point more each grade, 96% in 4th and 97% in 5th.${ms ? " Middle school uses the 5th grade goal, 97%." : ""}
+      <br><b>Why:</b> how many mistakes a child makes depends much less on the story, so here we can compare ourselves to an outside test. Older students should read more accurately, so the goal goes up. Under 75% is always an N, because that is more than 1 word wrong in every 4. That line is Emek's own.`) +
     `</div>`;
 }
 function renderCmp(){
@@ -3253,7 +3256,7 @@ function renderCmp(){
           (a == null ? "no scores yet" : cmp1(a) + unit) + `<small>${n} of ${c.kids.length} students</small>`); }).join("")); }).join("");
   } else if(v === "letter"){
     const col = {E:"#2E7D4F", G:"#3B6FB6", S:"#8F7000", N:"#C0392B"};
-    h += `<div class="notice">How many students got each letter in Fall.${cmpState.band === "ms" ? " Middle school uses the 5th grade lines." : ""}</div><div class="cmpkey">${["E","G","S","N"].map(l => key(col[l], l + " · " + LETTER_WORD[l])).join("")}</div>`;
+    h += `<div class="notice">How many students in each class got an E, G, S or N in Fall. For example, <b>8 E</b> means 8 students got an E (Excellent).${cmpState.band === "ms" ? " Middle school uses the 5th grade lines." : ""}</div><div class="cmpkey">${["E","G","S","N"].map(l => key(col[l], l + " · " + LETTER_WORD[l])).join("")}</div>`;
     h += B.grades.map(g => group(g, [all(g), ...cls.filter(c => c.grade === g)].map(c => { const n = {E:0,G:0,S:0,N:0}; c.kids.forEach(k => { if(k.F) n[k.F.letter]++; }); const t = n.E+n.G+n.S+n.N;
       return row(c, t ? `<div class="cmpl">${["E","G","S","N"].map(l => n[l] ? `<div style="flex:${n[l]};background:${col[l]}" title="${n[l]} ${l}">${n[l]} ${l}</div>` : "").join("")}</div>` : "",
         t ? Math.round((n.E+n.G)/t*100) + "% at E or G<small>" + t + " of " + c.kids.length + " students</small>" : "no scores yet"); }).join(""))).join("");
